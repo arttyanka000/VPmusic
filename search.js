@@ -80,3 +80,9 @@ async function ym(path) {
   if (!res.ok) throw new Error(`${res.status} на ${path}`);
   return await res.json();
 }
+
+
+// Fallback для совместимости
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { default: handler, handler };
+}
