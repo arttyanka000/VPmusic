@@ -5,7 +5,10 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   }
 
-  const url = new URL(req.url);
+  const raw = String(req.url ?? "");
+const url = /^https?:\/\//i.test(raw)
+  ? new URL(raw)
+  : new URL(raw.startsWith("/") ? raw : "/" + raw, "https://vpmusic.local");
   const path = url.pathname.replace(/^\/api/, "") || "/";
 
   let json;
