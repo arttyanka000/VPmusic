@@ -290,7 +290,7 @@ let balSplit=null,balMerger=null,balGL=null,balGR=null;
 const lv=new Array(NB).fill(0);
 let sil=null,ownPlay=0,ownPause=0,autoPaused=false,anchorT;
 const FAV='fav',ALL='all';
-let lists=[{id:FAV,name:'Избранное',keys:[],cover:null,wall:null,sys:true,added:0}],allMeta={id:ALL,name:'Все треки',keys:[],cover:null,wall:null,sys:true,added:1},order=[],openId=null,tab=1,searchRes=[];
+let lists=[{id:FAV,name:'Избранное',keys:[],cover:null,wall:null,sys:true,added:0},{id:'pl_searches',name:'Вы искали',keys:[],cover:null,wall:null,sys:true,added:2}],allMeta={id:ALL,name:'Все треки',keys:[],cover:null,wall:null,sys:true,added:1},order=[],openId=null,tab=1,searchRes=[];
 let pvVis=false,playerClosing=false,libDirty=false,closeLibT=0,mixOn=false,cvDirty=true,preT,idleT,lastUi=0,lastT1='',lastT2='',lastP=-1,lastAng=NaN;
 const fmt=s=>{s=Math.max(0,s|0);return (s/60|0)+':'+String(s%60).padStart(2,'0')};
 const seq=()=>order.length?order:tracks;
@@ -611,7 +611,7 @@ const autoArt=n=>{if(!artCache.has(n))artCache.set(n,genCover(n,''));return artC
 function coverOf(l){return l.cover||(l.id===FAV?favArt():l.id===ALL?allArt():null)||(()=>{const t=listTracks(l)[0];return t&&(t.th||t.cover)})()||autoArt(l.name)}
 const tileH=l=>`<div class="tile img" style="background-image:url('${coverOf(l)}')"></div>`;
 const rowH=(t,lid)=>{const q=queue.indexOf(t);return `<div class="row${t===tracks[i]?' cur':''}" data-l="${esc(lid)}" data-key="${esc(t.key)}"><div class="th" style="background-image:url('${t.th||t.cover||''}')"></div><div class="rt"><b>${esc(t.title)}</b><span>${esc(t.artist)}${q>=0?' · в очереди №'+(q+1):''}</span></div><button class="more" aria-label="Действия с треком">${MORE}</button></div>`};
-const allLists=()=>[getList(FAV),getList(ALL),...lists.slice(1)];
+const allLists=()=>[getList(FAV),getList(ALL),...lists];
 function cardH(l){const tl=listTracks(l);return `<button class="plcard" type="button" data-open="${esc(l.id)}"><span class="plart" style="background-image:url('${coverOf(l)}')"></span><span class="plct">${esc(l.name)}</span><span class="plcn">${pl(tl.length)}</span></button>`}
 const batchIds=new WeakMap();
 function cancelBatch(el){batchIds.set(el,(batchIds.get(el)||0)+1)}
@@ -647,11 +647,14 @@ async function playFrom(tl,start,sh){
   mixOn=false;order=sh?shuf(tl,start):[...tl];ctxT=start;
   const k=tracks.indexOf(start);
   if(k===i){if(!playing)await toggle();return}
+  /* YM-трек — автоматически добавляем в плейлист "Вы искали" */
+  const plS=getList('pl_searches');
+  if(plS&&start.key.startsWith('ym:')&&!plS.keys.includes(start.key)){plS.keys.push(start.key);dbPutList(plS);queueLib()}
   init();await go(k,true,false);
 }
 async function pickFrom(lid,key){
   let t=T(key);
-  if(!t&&lid==='ym')t=ymReg(key.slice(3));   /* трек из Яндекс.Музыки: регистрируем в tracks[] на лету */
+  if(!t&&lid==='ym'){t=ymReg(key.slice(3));if(t)loadBuf(t).catch(()=>{})}   /* регистрируем и сразу грузим */
   if(!t)return;
   const tl=lid==='search'?searchRes:(lid==='ym'?[t]:listTracks(getList(lid)));
   if(t===tracks[i]){mixOn=false;order=[...tl];ctxT=t;await toggle();return}   /* повторное нажатие на текущий трек: пауза/плей */
@@ -687,7 +690,7 @@ function switchTab(n){
   if(n===2){document.querySelectorAll('.tb').forEach(b=>b.classList.remove('on'));}
   else document.querySelectorAll('.tb').forEach((b,k)=>b.classList.toggle('on',k===n));
   $('ltitle').textContent=[$t('playlist.new'),'VP music',$t('btn.search')][n];
-  $('lup').style.visibility=n===1?'visible':'hidden';
+  $('lup').style.visibility='visible';
   if(n===2)renderSearch();
 }
 $('up').onclick=closePlayer;$('pclose').onclick=closePlayer;
@@ -716,7 +719,11 @@ function renderSearch(){
 }
 /* ======= Яндекс.Музыка: асинхронная секция под локальным поиском ======= */
 let ymMeta={},ymSeq=0;
-const YMuri=h=>{const u=typeof h.coverUri==='string'?h.coverUri.replace(/^https?:\/\//,''):'';return u?'https://avatars.yandex.net/'+u.replace('%%','xxl.jpg'):''};
+const YMuri=h=>{
+  const u=typeof h.coverUri==='string'?h.coverUri.replace(/^https?:\/\//,''):'';
+  return u?'https://avatars.yandex.net/'+u.replace('%%','xxl.jpg')
+          :genCover(h.title||'?',(h.artists||[]).map(a=>a.name).join(', ')||'?');
+};
 function ymReg(id){const key='ym:'+id;let t=T(key);if(!t){const m=ymMeta[id]||{};t={key,title:m.title||'',artist:m.artist||'',th:YMuri(m),buf:null,file:{arrayBuffer:()=>fetch('/api/audio?id='+encodeURIComponent(id)).then(r=>r.arrayBuffer())},added:Date.now()};tracks.push(t);}return t}
 function ymRowH(h){return `<div class="row" data-l="ym" data-key="ym:${h.id}"><div class="th" style="background-image:url('${YMuri(h)}')"></div><div class="rt"><b>${esc(h.title)}</b><span>${esc((h.artists||[]).map(a=>a.name).join(', '))}</span></div></div>`}
 async function ymLoad(q){const box=$('yms');if(!box)return;if(q.length<2){box.innerHTML='';return}const seq=++ymSeq;box.innerHTML='<div class="empty">Ищем в Яндекс.Музыке…</div>';let hits=[];try{const r=await fetch('/api/search?type=tracks&q='+encodeURIComponent(q)+'&page=0');const j=await r.json();hits=(j&&j.result&&j.result.tracks&&j.result.tracks.results)||[]}catch(e){}if(seq!==ymSeq)return;for(const h of hits)ymMeta[String(h.id)]={title:h.title,artist:(h.artists||[]).map(a=>a.name).join(', '),coverUri:h.coverUri};box.innerHTML=hits.length?hits.slice(0,25).map(ymRowH).join(''):'<div class="empty">Ничего не найдено в Яндекс.Музыке</div>'}
