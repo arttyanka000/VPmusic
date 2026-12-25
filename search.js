@@ -5,7 +5,10 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   }
 
-  const url = new URL(req.url);
+  const raw = String(req.url ?? "");
+  const url = /^https?:\/\//i.test(raw)
+    ? new URL(raw)
+    : new URL(raw.startsWith("/") ? raw : "/" + raw, "https://vpmusic.local");
   const path = url.pathname.replace(/^\/api/, "") || "/";
 
   let json;
@@ -19,12 +22,12 @@ export default async function handler(req, res) {
       json = await ym("/users/self/feed?limit=50");
     } else if (path.startsWith("/track/")) {
       const id = path.split("/").pop();
-      json = await ym(`/tracks/${id}—info`);
+      json = await ym(`/tracks/${id}/info`);
     } else if (path === "/download") {
       const body = req.body ?? {};
-      const ids = body.ids ?? [];
+      const ids = Array.isArray(body.ids) ? body.ids : Object.values(body.ids ?? {});
       if (!ids.length) return res.status(400).json({ error: "ids?" });
-      json = await Promise.all(ids.map(id => ym(`/tracks/${id}—info`)));
+      json = await Promise.all(ids.map(id => ym(`/tracks/${id}/info`)));
     } else if (path === "/playlist-add") {
       const body = req.body ?? {};
       const link = String(body.link ?? "").trim();
@@ -33,7 +36,7 @@ export default async function handler(req, res) {
       const m = link.match(/(?:album|playlist)\/(\d+)/);
       const trm = link.match(/track\/(\d+)/);
       if (trm) {
-        json = await ym(`/tracks/${trm[1]}—info`);
+        json = await ym(`/tracks/${trm[1]}/info`);
       } else if (m) {
         const kind = m[0].includes("album") ? "albums" : "playlists";
         json = await ym(`/${kind}/${m[1]}`);
@@ -65,6 +68,7 @@ export default async function handler(req, res) {
 }
 
 async function ym(path) {
+  const base = "https://api-music.yandex.net";
   const headers = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; rv:119.0) Gecko/20100101 Firefox/119.0",
     "Accept": "application/json"
@@ -72,17 +76,32 @@ async function ym(path) {
   const token = process.env.YM_TOKEN;
   if (token) headers["Authorization"] = `OAuth ${token}`;
 
-  let res = await fetch(`https://api-music.yandex.net${path}`, { headers });
+  // 3 попытки: сетевые ошибки (DNS/timeout) — ретраим, чтобы не было «fetch failed» на первой попытке
+  let res, err;
+  for (let i = 0; i < 3; i++) {
+    try {
+      res = await fetch(base + path, { headers, signal: AbortSignal.timeout(12000) });
+      break;
+    } catch (e) {
+      err = e;
+      await new Promise((r) => setTimeout(r, 250 * (i + 1)));
+    }
+  }
+  if (!res) {
+    const c = (err && err.cause) || err || {};
+    throw new Error(`сеть на ${path}: ${c.code ?? c.name ?? c.message ?? "unknown"}`);
+  }
+
+  // без 200 и есть токен — пробовать Bearer вместо OAuth
   if (!res.ok && token) {
     headers["Authorization"] = `Bearer ${token}`;
-    res = await fetch(`https://api-music.yandex.net${path}`, { headers });
+    try { const r2 = await fetch(base + path, { headers }); res = r2; } catch {}
   }
   if (!res.ok) throw new Error(`${res.status} на ${path}`);
   return await res.json();
 }
 
-
-// Fallback для совместимости
-if (typeof module !== 'undefined' && module.exports) {
+// Fallback для совместимости (CJS-компиляция @vercel/node)
+if (typeof module !== "undefined" && module.exports) {
   module.exports = { default: handler, handler };
 }

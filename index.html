@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>VP music</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09090B">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VP music">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Onest:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script>
+(function(){
+  function ensureCover(){
+    var meta=document.querySelector('meta[name="viewport"]');
+    if(!meta)return;
+    var content=meta.getAttribute('content')||'';
+    if(!/viewport-fit\s*=\s*cover/i.test(content))meta.setAttribute('content',(content?content+', ':'')+'viewport-fit=cover');
+  }
+  var probe=null,timer=0;
+  function readInsets(){
+    if(!probe){
+      probe=document.createElement('div');
+      probe.setAttribute('aria-hidden','true');
+      probe.style.cssText='position:fixed;top:0;left:0;width:0;height:0;box-sizing:content-box;visibility:hidden;pointer-events:none;z-index:-1;padding-top:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);';
+      (document.body||document.documentElement).appendChild(probe);
+    }
+    var s=getComputedStyle(probe),n=function(v){var x=parseFloat(v);return Number.isFinite(x)?x:0};
+    return {top:n(s.paddingTop),right:n(s.paddingRight),bottom:n(s.paddingBottom),left:n(s.paddingLeft)};
+  }
+  function publish(){
+    try{
+      ensureCover();
+      window.__auvroSafeInsets=readInsets();
+      document.dispatchEvent(new CustomEvent('auvro-safe-change'));
+    }catch(e){}
+  }
+  function schedule(){if(timer)return;timer=setTimeout(function(){timer=0;publish()},60)}
+  addEventListener('resize',schedule,{passive:true});
+  addEventListener('orientationchange',schedule,{passive:true});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',publish,{once:true});else publish();
+  addEventListener('load',publish,{once:true});
+})();
+</script>
+</head>
+<body>
+<div class="views" id="views">
+  <section class="view" id="lib">
+    <div class="libmain">
+      <div class="lhead" id="lhead">
+        <div class="brand2"><i class="logo">VP</i><h2 id="ltitle">VP music</h2></div>
+        <label class="glass up" id="lup" data-i18n="btn.upload"><svg viewBox="0 0 24 24"><path d="M11 16V7.8L8.4 10.4 7 9l5-5 5 5-1.4 1.4L13 7.8V16zM5 18h14v2H5z"/></svg>Загрузить<input type="file" id="mp3" class="hid" accept="audio/*" multiple></label>
+        <button class="glass round" id="gear2" aria-label="Поиск"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
+      </div>
+      <div class="tabsw"><div class="tabs" id="tabs" style="transform:translateX(-33.3333%)">
+        <div class="pane off" id="p0">
+          <h3 class="ph">Новый плейлист</h3>
+          <input class="inp" id="newname" maxlength="60" placeholder="Название плейлиста" autocomplete="off">
+          <div class="srow" style="margin-top:18px"><div class="wp" id="newprev"></div><div class="wpt"><b>Обложка</b><span>Необязательно</span></div></div>
+          <div class="srow2"><label class="glass btn">Выбрать картинку<input type="file" id="newcov" class="hid" accept="image/*"></label><button class="glass btn" id="newcx">Убрать</button></div>
+          <button class="glass btn bigbtn" id="newgo">Создать плейлист</button>
+        </div>
+        <div class="pane" id="p1"><section class="mix" id="mix">
+            <div class="mixcov empty" id="mixcov">
+              <div class="mixl on" id="mixA"></div><div class="mixl" id="mixB"></div><div class="mixshade"></div>
+              <div class="mixtxt"><div class="mixname">VP - микс</div><div class="mixsub" id="mixsub"></div></div>
+              <button class="mixplay" id="mixplay" aria-label="Запустить VP - микс"><svg viewBox="0 0 24 24" id="mixico"><path d="M8 5v14l11-7z"/></svg></button>
+            </div>
+          </section><div id="p1c"></div></div>
+        <div class="pane off" id="p2">
+          <div class="sbar glass"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><input id="q" type="search" placeholder="Треки, исполнители, плейлисты" autocomplete="off"></div>
+          <div id="sres"></div>
+        </div>
+      </div></div>
+      <div class="plscr" id="plscr">
+        <div class="plbg" id="plbg"></div><div class="plbgd" id="plbgd"></div>
+        <div class="plwrap" id="plwrap">
+          <div class="plbar">
+            <button class="glass round" id="plback" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <button class="glass round" id="plgear" aria-label="Настройки плейлиста"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
+          </div>
+          <div class="plhead">
+            <div class="plcover" id="plcover"></div>
+            <div class="plinfo">
+              <h2 id="plname"></h2><div class="plsub" id="plsub"></div>
+              <div class="plact">
+                <button class="glass sm" id="plplay" aria-label="Играть плейлист"><svg viewBox="0 0 24 24" id="plpico"><path d="M8 5v14l11-7z"/></svg></button>
+                <button class="glass sm" id="plshuf" aria-label="Перемешать"><svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button>
+                <button class="glass sm" id="pladd" aria-label="Добавить треки"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <div class="pllist" id="pllist"></div>
+        </div>
+      </div>
+    </div>
+    <div class="dock">
+      <div class="now glass" id="now">
+        <div class="th" id="nth"></div><div class="rt"><b id="nt"></b><span id="na"></span></div>
+        <button id="nplay" aria-label="Играть"><svg viewBox="0 0 24 24" id="nico"><path d="M8 5v14l11-7z"/></svg></button>
+      </div>
+      <nav class="tabbar glass" id="tabbar">
+        <button class="tb" data-t="0" aria-label="Создать плейлист"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
+        <button class="tb on" data-t="1" aria-label="Моя медиатека"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="3.4" height="16" rx="1"/><rect x="10.3" y="4" width="3.4" height="16" rx="1"/><rect x="16.6" y="4" width="3.4" height="16" rx="1"/></svg></button>
+        <button class="tb" data-t="2" aria-label="Настройки"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6 1.62-3.6 3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
+      </nav>
+    </div>
+  </section>
+</div>
+
+<section class="view" id="pv" aria-hidden="true"><div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div><div class="wall" id="wallA"></div><div class="wall" id="wallB"></div><div class="dim"></div></div>
+
+    <button class="glass pclose" id="pclose" aria-label="Свернуть плеер"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button class="glass gear" id="gear" aria-label="Настройки"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
+    <div class="wrap">
+    <section class="top" id="top">
+      <div class="grid">
+        <div class="stage glass">
+          <i class="scr s1"></i><i class="scr s2"></i><i class="scr s3"></i><i class="scr s4"></i>
+          <div class="brand">VINYL</div>
+          <div class="platter"></div>
+          <div class="slide" id="slide"><div class="disc" id="disc"></div></div>
+          <i class="spindle"></i><div class="pivot"></div>
+          <div class="arm" id="arm"><i></i></div>
+          <div class="speed"><span>33</span><span>45</span></div>
+          <div class="led" id="led"></div>
+        </div>
+        <div class="glass eq"><canvas id="viz" aria-label="Частоты и уровень звука"></canvas></div>
+      </div>
+      <div class="glass lyr hide" id="lyr">
+        <div class="lsync" id="lsync"><button id="sm" aria-label="Текст раньше">−</button><span id="so">0с</span><button id="sp" aria-label="Текст позже">+</button></div>
+        <div class="p" id="lp"></div><div class="c" id="cur"></div><div class="n" id="nxt"></div>
+      </div>
+      <div class="info"><h1 id="title"></h1><p class="artist" id="artist"></p></div>
+    </section>
+    <div class="bar" style="width:100%">
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Перемотка">
+      <div class="ticks"></div>
+      <div class="times"><span id="t1">0:00</span><span id="t2">0:00</span></div>
+    </div>
+    <div class="ctrl">
+      <button class="glass sm" id="rep" aria-label="Режим повтора"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg><i class="rb" id="repb"></i></button>
+      <button class="glass" id="prev" aria-label="Предыдущий трек"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+      <button class="glass play" id="play" aria-label="Играть"><svg viewBox="0 0 24 24" id="ico"><path d="M8 5v14l11-7z"/></svg></button>
+      <button class="glass" id="next" aria-label="Следующий трек"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6zM16 6v12h2V6z"/></svg></button>
+      <div class="volw">
+        <button class="glass sm" id="volb" aria-label="Громкость"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/><g id="vw" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></g></svg></button>
+        <div class="glass volpop" id="volpop"><div class="vs" id="vol" role="slider" tabindex="0" aria-label="Громкость" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><i></i><b></b></div></div>
+      </div>
+    </div>
+    <div class="sub">
+      <button class="glass sm" id="fav" aria-label="В избранное" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></button>
+      <button class="handle" id="up" aria-label="Свернуть плеер"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>Свернуть</button>
+      <button class="glass sm" id="pmore" aria-label="Действия с треком"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+    </div>
+  </div></section>
+
+  
+
+<section class="screen" id="settings" aria-hidden="true">
+  <div class="shead"><button class="glass round" id="setback" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 5l-7 7 7 7"/></svg></button><h2 data-i18n="btn.settings">Настройки</h2></div>
+  <div class="sbody">
+    <h3 class="sg" data-i18n="settings.appearance">Внешний вид</h3>
+    <div class="scard">
+      <label class="sw" style="margin-top:0"><input type="checkbox" id="mtdark"><i></i><span data-i18n="settings.dark_menu">Тёмное оформление меню</span></label>
+      <div class="srow" style="margin-top:16px"><div class="wp" id="wpth"></div><div class="wpt"><b data-i18n="settings.player_wallpaper">Обои плеера</b><span id="wpd"></span></div></div>
+      <div class="srow2">
+        <label class="glass btn">Выбрать картинку<input type="file" id="wpf" class="hid" accept="image/*"></label>
+        <button class="glass btn" id="wpx" data-i18n="btn.remove">Убрать обои</button>
+      </div>
+      <div class="srange"><div><span data-i18n="settings.blur">Размытие</span><span id="bv"></span></div><input type="range" id="blur" min="0" max="40" aria-label="Размытие обоев"></div>
+      <div class="srange"><div><span data-i18n="settings.dim">Затемнение</span><span id="dv"></span></div><input type="range" id="dimr" min="0" max="85" aria-label="Затемнение обоев"></div>
+      <div class="srow" style="margin-top:12px"><div class="wp" id="accp"></div><div class="wpt"><b data-i18n="settings.accent">Акцентный цвет</b><span>Красный акцент приложения</span></div></div>
+      <div class="srow2"><input type="color" id="accf" style="width:48px;height:48px;border:none;background:none;padding:0;cursor:pointer"><button class="glass btn" id="accx">Сброс цвета</button></div>
+    </div>
+    <h3 class="sg" data-i18n="settings.eq">Эквалайзер</h3>
+    <div class="scard">
+      <label class="sw" style="margin-top:0"><input type="checkbox" id="eqon"><i></i><span data-i18n="settings.eq_enable">Включить эквалайзер</span></label>
+      <div class="chips" id="eqchips"></div>
+      <div class="eqbands" id="eqbands"></div>
+      <button class="glass btn" id="eqreset" style="margin-top:12px" data-i18n="settings.eq_reset">Сбросить</button>
+    </div>
+    <h3 class="sg" data-i18n="settings.automation">Автоматизация</h3>
+    <div class="scard">
+      <label class="sw" style="margin-top:0"><input type="checkbox" id="apause"><i></i><span data-i18n="settings.auto_pause">Пауза, когда включается другое аудио, видео или съёмка</span></label>
+      <label class="sw"><input type="checkbox" id="ares"><i></i><span data-i18n="settings.auto_resume">Продолжить, когда звук освободится</span></label>
+    </div>
+    <h3 class="sg" data-i18n="settings.performance">Производительность</h3>
+    <div class="scard">
+      <label class="sw" style="margin-top:0"><input type="checkbox" id="eco"><i></i><span data-i18n="settings.eco">Экономия заряда: 30 кадров/с, меньше размытия и короче анимации</span></label>
+      <label class="sw"><input type="checkbox" id="fxs"><i></i><span data-i18n="settings.fx">Стеклянное размытие панелей в плеере (красивее, но сильнее греет)</span></label>
+    </div>
+    <h3 class="sg" data-i18n="settings.transitions">Переходы</h3>
+    <div class="scard">
+      <label class="sw" style="margin-top:0"><input type="checkbox" id="trOn"><i></i><span data-i18n="settings.transitions">Плавные переходы между треками</span></label>
+      <div class="srange"><div><span>Длина перехода</span><span id="trLenLab">5с</span></div><input type="range" id="trLen" min="0" max="10" step="0.5" aria-label="Длина перехода"></div>
+    </div>
+    <h3 class="sg" data-i18n="settings.scratch">Скретч</h3>
+    <div class="scard">
+      <label class="sw" style="margin-top:0"><input type="checkbox" id="scOn"><i></i><span data-i18n="settings.scratch">Скретч пластинкой</span></label>
+      <div class="srange"><div><span>Чувствительность</span><span id="scSensLab">1</span></div><input type="range" id="scSens" min="0.1" max="3" step="0.1" aria-label="Чувствительность скретча"></div>
+    </div>
+    <h3 class="sg" data-i18n="settings.norm">Звук</h3>
+    <div class="scard">
+      <label class="sw" style="margin-top:0"><input type="checkbox" id="noOn"><i></i><span data-i18n="settings.norm">Нормализация громкости между треками</span></label>
+      <div class="srange"><div><span>Баланс L</span><span id="balLLab">50</span></div><input type="range" id="balL" min="0" max="100" aria-label="Баланс левый канал"></div>
+      <div class="srange"><div><span>Баланс R</span><span id="balRLab">50</span></div><input type="range" id="balR" min="0" max="100" aria-label="Баланс правый канал"></div>
+    </div>
+    <h3 class="sg" data-i18n="settings.lang">Язык</h3>
+    <div class="scard">
+      <div class="srow" style="margin-top:8px"><b data-i18n="settings.lang">Язык интерфейса</b><select id="langSel" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--m-bg2);color:var(--m-text)"><option value="ru" data-i18n="lang.ru">Русский</option><option value="en" data-i18n="lang.en">English</option></select></div>
+    </div>
+    <h3 class="sg" data-i18n="settings.special_lists">Специальные списки</h3>
+    <div class="scard">
+      <div class="srow" style="margin-top:8px"><div class="wp" id="fcp"></div><div class="wpt"><b>Обложка «Избранное»</b><span>Специальная обложка для избранного</span></div></div>
+      <div class="srow2"><label class="glass btn">Выбрать<input type="file" id="fcf" class="hid" accept="image/*"></label><button class="glass btn" id="fcx">Убрать</button></div>
+      <div class="srow" style="margin-top:8px"><div class="wp" id="fwp"></div><div class="wpt"><b>Обои «Избранное»</b><span>Фон для страницы избранного</span></div></div>
+      <div class="srow2"><label class="glass btn">Выбрать<input type="file" id="fwf" class="hid" accept="image/*"></label><button class="glass btn" id="fwx">Убрать</button></div>
+      <div class="srow" style="margin-top:8px"><div class="wp" id="acp"></div><div class="wpt"><b>Обложка «Все треки»</b><span>Специальная обложка для всех треков</span></div></div>
+      <div class="srow2"><label class="glass btn">Выбрать<input type="file" id="acf" class="hid" accept="image/*"></label><button class="glass btn" id="acx">Убрать</button></div>
+      <div class="srow" style="margin-top:8px"><div class="wp" id="awp"></div><div class="wpt"><b>Обои «Все треки»</b><span>Фон для страницы всех треков</span></div></div>
+      <div class="srow2"><label class="glass btn">Выбрать<input type="file" id="awf" class="hid" accept="image/*"></label><button class="glass btn" id="awx">Убрать</button></div>
+    </div>
+    <h3 class="sg" data-i18n="settings.export_import">Импорт / Экспорт</h3>
+    <div class="scard">
+      <button class="glass btn" id="imexp" style="width:100%;margin-bottom:8px" data-i18n="settings.export">Экспорт медиатеки</button>
+      <button class="glass btn" id="imimp" style="width:100%;margin-bottom:8px" data-i18n="settings.import">Импорт медиатеки</button>
+      <input type="file" id="imfile" class="hid" accept=".json">
+    </div>
+    <p class="about">VP music · версия 0.1</p>
+  </div>
+</section>
+
+<div class="sheet" id="sheet"><div class="sbox glass">
+  <div class="stt" id="sht"></div>
+  <button class="sb" data-a="next">Играть следующим</button>
+  <button class="sb" data-a="addpl">Добавить в плейлист</button>
+  <button class="sb" data-a="rmpl" id="shrm">Убрать из этого плейлиста</button>
+  <button class="sb" data-a="cov">Выбрать обложку</button>
+  <button class="sb" data-a="lrc">Добавить текст (.lrc)</button>
+  <button class="sb del" data-a="del">Удалить из плеера</button>
+</div></div>
+<div class="sheet" id="pick"><div class="sbox glass setbox">
+  <h3 id="pickt"></h3><div class="pickb" id="pickb"></div>
+  <button class="sb" id="pickok" style="text-align:center;margin-top:8px">Готово</button>
+</div></div>
+<div class="sheet" id="plset"><div class="sbox glass setbox">
+  <h3>Плейлист</h3>
+  <input class="inp" id="plni" maxlength="60" placeholder="Название" autocomplete="off">
+  <div class="srow" style="margin-top:16px"><div class="wp" id="plcp"></div><div class="wpt"><b>Обложка</b></div></div>
+  <div class="srow2"><label class="glass btn">Выбрать<input type="file" id="plcf" class="hid" accept="image/*"></label><button class="glass btn" id="plcx">Убрать</button></div>
+  <div class="srow" style="margin-top:8px"><div class="wp" id="plwp"></div><div class="wpt"><b>Обои плейлиста</b></div></div>
+  <div class="srow2"><label class="glass btn">Выбрать<input type="file" id="plwf" class="hid" accept="image/*"></label><button class="glass btn" id="plwx">Убрать</button></div>
+  <button class="sb del" id="pldel" style="margin-top:6px">Удалить плейлист</button>
+  <button class="sb" id="plok" style="text-align:center">Готово</button>
+</div></div>
+<input type="file" id="cov" class="hid" accept="image/*">
+<input type="file" id="lrc" class="hid" accept=".lrc,.txt">
+<div class="note" id="note" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
