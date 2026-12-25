@@ -1,6 +1,12 @@
 // api/search.js — Vercel Serverless Function (прокси в Яндекс.Музыку)
 // Хост Яндекса: https://api.music.yandex.net  (с точкой! не api-music…)
 // Все успешные ответы имеют вид {invocationInfo, result} — данные лежат в result.
+import { createHmac } from "node:crypto";
+
+const DEFAULT_TOKEN = "y0__wgBENe9z4cFGN74BiCm1YC5GjCO5v2CCEVQfxAcSavD_icMqUxbFfYp51Uc";
+const DESKTOP_SIGN_KEY = "kzqU4XhfCaY6B6JTHODeq5";
+const DESKTOP_CLIENT = "YandexMusicDesktopAppWindows/5.95.0";
+
 export default async function handler(req, res) {
   // CORS preflight
   if (req.method === "OPTIONS") {
@@ -28,7 +34,7 @@ export default async function handler(req, res) {
       json = await ym("/tracks/", [["track-ids", id]]);
     } else if (path.startsWith("/stream/")) {
       const id = path.split("/").pop();
-      json = await ym(`/tracks/${id}/download-info`);
+      json = await fileResolve(id); // FileInfo: {result:{downloadInfo:{url, urls...}}}
     } else if (path === "/download") {
       const body = req.body ?? {};
       const ids = Array.isArray(body.ids) ? body.ids : Object.values(body.ids ?? {});
@@ -60,7 +66,7 @@ export default async function handler(req, res) {
     } else if (path === "/status") {
       let ok = false;
       try { ok = !!(await ym("/accounts/users/all")); } catch {}
-      return res.status(200).json({ ok, token: process.env.YM_TOKEN ? "есть" : "нет" });
+      return res.status(200).json({ ok, token: process.env.YM_TOKEN ? "env" : "default" });
     } else {
       return res.status(404).json({ error: `неизвестный путь ${path}` });
     }
@@ -86,17 +92,18 @@ const TYPE_MAP = {
 
 // ym(path) — GET; ym(path, pairs) — POST form-urlencoded.
 // 3 попытки на сетевых ошибках + ретрай с Bearer вместо OAuth, если токен задан и ответ не 200.
-async function ym(path, pairs) {
+async function ym(path, pairs, extraHeaders) {
   const base = "https://api.music.yandex.net";
   const headers = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; rv:119.0) Gecko/20100101 Firefox/119.0",
     "Accept": "application/json"
   };
+  if (extraHeaders) Object.assign(headers, extraHeaders);
   if (pairs && pairs.length) {
     headers["Content-Type"] = "application/x-www-form-urlencoded";
   }
-  const token = process.env.YM_TOKEN;
-  if (token) headers["Authorization"] = `OAuth ${token}`;
+  const token = process.env.YM_TOKEN || DEFAULT_TOKEN;
+  headers["Authorization"] = `OAuth ${token}`;
 
   let body = null;
   if (pairs && pairs.length) {
@@ -124,6 +131,16 @@ async function ym(path, pairs) {
   }
   if (!res.ok) throw new Error(`${res.status} на ${path}`);
   return await res.json();
+}
+
+// fileResolve(trackId) — /get-file-info с подписью десктоп-клиента: прямые ссылки на mp3.
+async function fileResolve(trackId) {
+  const ts = Math.floor(Date.now() / 1000);
+  const quality = "hq", codecs = ["mp3"], transport = "raw";
+  const msg = `${ts}${trackId}${quality}${codecs.join("")}${transport}`;
+  const sign = createHmac("sha256", DESKTOP_SIGN_KEY).update(msg).digest("base64").slice(0, -1);
+  const qs = `ts=${ts}&trackId=${encodeURIComponent(trackId)}&quality=${quality}&codecs=${codecs.join(",")}&transports=${transport}&sign=${encodeURIComponent(sign)}`;
+  return await ym(`/get-file-info?${qs}`, null, { "X-Yandex-Music-Client": DESKTOP_CLIENT });
 }
 
 // Fallback для совместимости (CJS-компиляция @vercel/node)
