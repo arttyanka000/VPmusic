@@ -1,4 +1,4 @@
-const CACHE='vp-v15';
+const CACHE='vp-v16';
 const SHELL=[
   './',
   './index.html',

@@ -333,7 +333,10 @@ async function dbAllLists(){const db=await idb();return new Promise((res,rej)=>{
 async function restore(){
   try{
     const L=await dbAllLists();
-    L.sort((a,b)=>a.added-b.added).forEach(r=>{if(r.id===FAV)Object.assign(lists[0],{keys:r.keys||[],cover:r.cover||null,wall:r.wall||null});else if(r.id===ALL)Object.assign(allMeta,{cover:r.cover||null,wall:r.wall||null});else lists.push({...r,keys:r.keys||[]})});
+    const seen=new Set(lists.map(l=>l.id));
+    L.sort((a,b)=>a.added-b.added).forEach(r=>{if(r.id===FAV){Object.assign(lists[0],{keys:r.keys||[],cover:r.cover||null,wall:r.wall||null})}else if(r.id===ALL)Object.assign(allMeta,{cover:r.cover||null,wall:r.wall||null});else if(!seen.has(r.id)){seen.add(r.id);lists.push({...r,keys:r.keys||[]})}});
+    try{const m=JSON.parse(localStorage.getItem('ym_meta')||'{}');for(const k in m)if(!ymMeta[k])ymMeta[k]=m[k]}catch(e){}
+    lists.forEach(l=>(l.keys||[]).forEach(k=>{if(typeof k==='string'&&k.startsWith('ym:')){const id=k.slice(3);if(!T('ym:'+id)&&ymMeta[id])ymReg(id)}}));
   }catch(e){}
   try{
     const all=await dbAll();
@@ -719,14 +722,11 @@ function renderSearch(){
 }
 /* ======= Яндекс.Музыка: асинхронная секция под локальным поиском ======= */
 let ymMeta={},ymSeq=0;
-const YMuri=h=>{
-  const u=typeof h.coverUri==='string'?h.coverUri.replace(/^https?:\/\//,''):'';
-  return u?'https://avatars.yandex.net/'+u.replace('%%','xxl.jpg')
-          :genCover(h.title||'?',(h.artists||[]).map(a=>a.name).join(', ')||'?');
-};
+const ymHits=j=>{const r=(j&&j.result)||{};const hitOf=o=>(o['track-hit-results']||o.trackHitResults||o.trackHits)||[];let hits=[];const bs=r['by-search']||r.bySearch;if(bs&&bs.length){const s=bs[0]['search-result']||bs[0].searchResult||{};hits=hitOf(s)||[]}else if(r.matches){const s=r.matches.searchResult||r.matches['search-result'];if(s)hits=hitOf(s)||[];}return Array.isArray(hits)?hits:[]};
+const YMuri=h=>{let u=typeof h.coverUri==='string'?h.coverUri:'';if(!u&&h.cover)u=h.cover.uri||'';u=u.replace(/^https?:\/\//,'').replace(/^[^/]*avatars\.yandex\.net\/get-music-content\/?/,'');if(!u)return genCover(h.title||'?',((h.artists||[]).map(a=>a.name).join(', '))||'?');if(u.includes('%%'))return 'https://avatars.yandex.net/get-music-content/'+u.replace('%%','xxl.jpg');return 'https://avatars.yandex.net/get-music-content/'+u+'-xxl.jpg'};
 function ymReg(id){const key='ym:'+id;let t=T(key);if(!t){const m=ymMeta[id]||{};t={key,title:m.title||'',artist:m.artist||'',th:YMuri(m),buf:null,file:{arrayBuffer:()=>fetch('/api/audio?id='+encodeURIComponent(id)).then(r=>r.arrayBuffer())},added:Date.now()};tracks.push(t);}return t}
 function ymRowH(h){return `<div class="row" data-l="ym" data-key="ym:${h.id}"><div class="th" style="background-image:url('${YMuri(h)}')"></div><div class="rt"><b>${esc(h.title)}</b><span>${esc((h.artists||[]).map(a=>a.name).join(', '))}</span></div></div>`}
-async function ymLoad(q){const box=$('yms');if(!box)return;if(q.length<2){box.innerHTML='';return}const seq=++ymSeq;box.innerHTML='<div class="empty">Ищем в Яндекс.Музыке…</div>';let hits=[];try{const r=await fetch('/api/search?type=tracks&q='+encodeURIComponent(q)+'&page=0');const j=await r.json();hits=(j&&j.result&&j.result.tracks&&j.result.tracks.results)||[]}catch(e){}if(seq!==ymSeq)return;for(const h of hits)ymMeta[String(h.id)]={title:h.title,artist:(h.artists||[]).map(a=>a.name).join(', '),coverUri:h.coverUri};box.innerHTML=hits.length?hits.slice(0,25).map(ymRowH).join(''):'<div class="empty">Ничего не найдено в Яндекс.Музыке</div>'}
+async function ymLoad(q){const box=$('yms');if(!box)return;if(q.length<2){box.innerHTML='';return}const seq=++ymSeq;box.innerHTML='<div class="empty">Ищем в Яндекс.Музыке…</div>';let hits=[];try{const r=await fetch('/api/search?type=tracks&q='+encodeURIComponent(q)+'&page=0');const j=await r.json();hits=ymHits(j)}catch(e){}if(seq!==ymSeq)return;for(const h of hits)ymMeta[String(h.id)]={title:h.title,artist:(h.artists||[]).map(a=>a.name).join(', '),coverUri:h.coverUri||(h.cover&&h.cover.uri)||''};try{localStorage.setItem('ym_meta',JSON.stringify(ymMeta))}catch(e){}box.innerHTML=hits.length?hits.slice(0,25).map(ymRowH).join(''):'<div class="empty">Ничего не найдено в Яндекс.Музыке</div>'}
 let searchDebounce;$('q').oninput=()=>{clearTimeout(searchDebounce);searchDebounce=setTimeout(()=>{renderSearch();ymLoad($('q').value.trim())},90)};
 /* создание плейлиста */
 let newCover=null;
