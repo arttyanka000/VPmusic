@@ -68,7 +68,7 @@ export default async function handler(req, res) {
 }
 
 async function ym(path) {
-  const base = "https://api-music.yandex.net";
+  const base = "https://api.music.yandex.net";
   const headers = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; rv:119.0) Gecko/20100101 Firefox/119.0",
     "Accept": "application/json"
