@@ -650,8 +650,10 @@ async function playFrom(tl,start,sh){
   init();await go(k,true,false);
 }
 async function pickFrom(lid,key){
-  const t=T(key);if(!t)return;
-  const tl=lid==='search'?searchRes:listTracks(getList(lid));
+  let t=T(key);
+  if(!t&&lid==='ym')t=ymReg(key.slice(3));   /* трек из Яндекс.Музыки: регистрируем в tracks[] на лету */
+  if(!t)return;
+  const tl=lid==='search'?searchRes:(lid==='ym'?[t]:listTracks(getList(lid)));
   if(t===tracks[i]){mixOn=false;order=[...tl];ctxT=t;await toggle();return}   /* повторное нажатие на текущий трек: пауза/плей */
   playFrom(tl,t);
 }
@@ -710,9 +712,15 @@ function renderSearch(){
   if(pls.length)h+='<h4 class="sh">Плейлисты</h4>'+pls.map(l=>`<div class="row plrow" data-open="${l.id}">${tileH(l)}<div class="rt"><b>${esc(l.name)}</b><span>${pl(listTracks(l).length)}</span></div></div>`).join('');
   if(searchRes.length)h+='<h4 class="sh">Треки</h4>'+searchRes.slice(0,80).map(t=>rowH(t,'search')).join('');
   if(searchRes.length>80)h+='<div class="empty">Показаны первые 80 совпадений. Уточни запрос, чтобы быстрее найти трек.</div>';
-  el.innerHTML=h||'<div class="empty">Ничего не найдено</div>';
+  el.innerHTML=h+'<h4 class="sh">Яндекс.Музыка</h4><div id="yms"></div>';
 }
-let searchDebounce;$('q').oninput=()=>{clearTimeout(searchDebounce);searchDebounce=setTimeout(renderSearch,90)};
+/* ======= Яндекс.Музыка: асинхронная секция под локальным поиском ======= */
+let ymMeta={},ymSeq=0;
+const YMuri=h=>{const u=typeof h.coverUri==='string'?h.coverUri.replace(/^https?:\/\//,''):'';return u?'https://avatars.yandex.net/'+u.replace('%%','xxl.jpg'):''};
+function ymReg(id){const key='ym:'+id;let t=T(key);if(!t){const m=ymMeta[id]||{};t={key,title:m.title||'',artist:m.artist||'',th:YMuri(m),buf:null,file:{arrayBuffer:()=>fetch('/api/audio?id='+encodeURIComponent(id)).then(r=>r.arrayBuffer())},added:Date.now()};tracks.push(t);}return t}
+function ymRowH(h){return `<div class="row" data-l="ym" data-key="ym:${h.id}"><div class="th" style="background-image:url('${YMuri(h)}')"></div><div class="rt"><b>${esc(h.title)}</b><span>${esc((h.artists||[]).map(a=>a.name).join(', '))}</span></div></div>`}
+async function ymLoad(q){const box=$('yms');if(!box)return;if(q.length<2){box.innerHTML='';return}const seq=++ymSeq;box.innerHTML='<div class="empty">Ищем в Яндекс.Музыке…</div>';let hits=[];try{const r=await fetch('/api/search?type=tracks&q='+encodeURIComponent(q)+'&page=0');const j=await r.json();hits=(j&&j.result&&j.result.tracks&&j.result.tracks.results)||[]}catch(e){}if(seq!==ymSeq)return;for(const h of hits)ymMeta[String(h.id)]={title:h.title,artist:(h.artists||[]).map(a=>a.name).join(', '),coverUri:h.coverUri};box.innerHTML=hits.length?hits.slice(0,25).map(ymRowH).join(''):'<div class="empty">Ничего не найдено в Яндекс.Музыке</div>'}
+let searchDebounce;$('q').oninput=()=>{clearTimeout(searchDebounce);searchDebounce=setTimeout(()=>{renderSearch();ymLoad($('q').value.trim())},90)};
 /* создание плейлиста */
 let newCover=null;
 $('newcov').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{newCover=await shrink(f,600);$('newprev').style.backgroundImage=`url("${newCover}")`}catch(err){say($t('image.open_error'))}e.target.value=''};
