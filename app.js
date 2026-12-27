@@ -480,7 +480,7 @@ async function apply(play,xf){
 }
 const wait=(a,ms)=>Promise.race([a.finished.catch(()=>{}),new Promise(r=>setTimeout(r,ms+200))]);
 async function go(n,play,xf,dir){
-  if(busy||n===i||tracks.length<2||!tracks[n])return;
+  if(busy||n===i||!tracks.length||!tracks[n])return;
   init();busy=true;dir=dir||(n>i?1:-1);const was=play===undefined?playing:play;ui();
   const dur=transitionsOn?xfLen*1000:0;
   const sl=$('slide'),targets=pvVis?[sl,$('title').parentElement]:[$('now')];
