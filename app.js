@@ -446,7 +446,7 @@ async function findCover(t){
 /* ---------- плеер ---------- */
 async function toggle(){autoPaused=false;
   if(!tracks.length){say($t('mix.load_no_tracks')+': свайп вверх, кнопка «Загрузить»');return}
-  init();await ctx.resume();if(!buf)return;
+  init();await ctx.resume();if(!buf){try{await loadBuf(tracks[i])}catch(e){return}}
   if(playing){filePause();playing=false}else{fileStart(off>=buf.duration-.05?0:off);playing=true}
   ui();
 }
