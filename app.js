@@ -335,7 +335,18 @@ async function restore(){
     const L=await dbAllLists();
     L.sort((a,b)=>a.added-b.added).forEach(r=>{if(r.id===FAV)Object.assign(lists[0],{keys:r.keys||[],cover:r.cover||null,wall:r.wall||null});else if(r.id===ALL)Object.assign(allMeta,{cover:r.cover||null,wall:r.wall||null});else lists.push({...r,keys:r.keys||[]})});
   }catch(e){}
+
   try{
+    const need=[...new Set(lists.flatMap(l=>l.keys.filter(k=>k.startsWith('ym:')&&!tracks.some(t=>t.key===k)).map(k=>k.slice(3))))];
+    await Promise.all(need.map(async id=>{try{
+      const j=await(await fetch('/api/track/'+id)).json();
+      const tr=Array.isArray(j&&j.result)?j.result[0]:(j&&j.result)||{};
+      ymMeta[id]={title:tr.title||'',artist:(tr.artists||[]).map(a=>a.name).join(', '),coverUri:tr.coverUri};
+    }catch(e){}})).then(()=>need.forEach(id=>{if(!T('ym:'+id))ymReg(id)}));
+  }catch(e){}
+
+  try{
+
     const all=await dbAll();
     if(all.length){
       all.sort((a,b)=>a.added-b.added);all.forEach(r=>{const fl=r.file;if(fl&&typeof fl==='object'&&fl.ym!==undefined)r.file={arrayBuffer:()=>fetch('/api/audio?id='+encodeURIComponent(fl.ym)).then(x=>x.arrayBuffer())};tracks.push({...r,buf:null,lines:r.lines||[]})});
@@ -724,7 +735,7 @@ const YMuri=h=>{
   return u?'https://avatars.yandex.net/'+u.replace('%%','xxl.jpg')
           :genCover(h.title||'?',(h.artists||[]).map(a=>a.name).join(', ')||'?');
 };
-function ymReg(id){const key='ym:'+id;let t=T(key);if(!t){const m=ymMeta[id]||{};t={key,title:m.title||'',artist:m.artist||'',th:YMuri(m),buf:null,file:{arrayBuffer:()=>fetch('/api/audio?id='+encodeURIComponent(id)).then(r=>r.arrayBuffer())},added:Date.now()};tracks.push(t);}return t}
+function ymReg(id){const key='ym:'+id;let t=T(key);if(!t){const m=ymMeta[id]||{};t={key,title:m.title||'',artist:m.artist||'',th:YMuri(m),buf:null,file:{arrayBuffer:()=>fetch('/api/audio?id='+encodeURIComponent(id)).then(r=>r.arrayBuffer())},added:Date.now()};tracks.push(t);dbPut(t).catch(()=>{})}return t}
 function ymRowH(h){return `<div class="row" data-l="ym" data-key="ym:${h.id}"><div class="th" style="background-image:url('${YMuri(h)}')"></div><div class="rt"><b>${esc(h.title)}</b><span>${esc((h.artists||[]).map(a=>a.name).join(', '))}</span></div></div>`}
 async function ymLoad(q){const box=$('yms');if(!box)return;if(q.length<2){box.innerHTML='';return}const seq=++ymSeq;box.innerHTML='<div class="empty">Ищем в Яндекс.Музыке…</div>';let hits=[];try{const r=await fetch('/api/search?type=tracks&q='+encodeURIComponent(q)+'&page=0');const j=await r.json();hits=(j&&j.result&&j.result.tracks&&j.result.tracks.results)||[]}catch(e){}if(seq!==ymSeq)return;for(const h of hits)ymMeta[String(h.id)]={title:h.title,artist:(h.artists||[]).map(a=>a.name).join(', '),coverUri:h.coverUri};box.innerHTML=hits.length?hits.slice(0,25).map(ymRowH).join(''):'<div class="empty">Ничего не найдено в Яндекс.Музыке</div>'}
 let searchDebounce;$('q').oninput=()=>{clearTimeout(searchDebounce);searchDebounce=setTimeout(()=>{renderSearch();ymLoad($('q').value.trim())},90)};
