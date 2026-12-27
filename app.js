@@ -646,7 +646,7 @@ async function playFrom(tl,start,sh){
   if(!start||!tl.length)return;
   mixOn=false;order=sh?shuf(tl,start):[...tl];ctxT=start;
   const k=tracks.indexOf(start);
-  if(k===i){if(!playing)await toggle();return}
+  if(k===i){if(!playing){await loadBuf(start).catch(()=>{});await toggle()}return}
   /* YM-трек — автоматически добавляем в плейлист "Вы искали" */
   const plS=getList('pl_searches');
   if(plS&&start.key.startsWith('ym:')&&!plS.keys.includes(start.key)){plS.keys.push(start.key);dbPutList(plS);queueLib()}
