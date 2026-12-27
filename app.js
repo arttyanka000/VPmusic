@@ -657,7 +657,7 @@ async function pickFrom(lid,key){
   if(!t&&lid==='ym'){t=ymReg(key.slice(3));if(t)loadBuf(t).catch(()=>{})}   /* регистрируем и сразу грузим */
   if(!t)return;
   const tl=lid==='search'?searchRes:(lid==='ym'?[t]:listTracks(getList(lid)));
-  if(t===tracks[i]){mixOn=false;order=[...tl];ctxT=t;await toggle();return}   /* повторное нажатие на текущий трек: пауза/плей */
+  if(t===tracks[i]&&playing){mixOn=false;order=[...tl];ctxT=t;await loadBuf(t).catch(()=>{});await toggle();return}   /* повторное нажатие на текущий трек: пауза/плей */
   playFrom(tl,t);
 }
 function toggleIn(l,t){const k=l.keys.indexOf(t.key);if(k>=0)l.keys.splice(k,1);else if(l.id===FAV)l.keys.unshift(t.key);else l.keys.push(t.key);dbPutList(l);queueLib();updFav()}
