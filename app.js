@@ -330,6 +330,61 @@ const recL=l=>({id:l.id,name:l.name,keys:l.id===ALL?[]:l.keys,cover:l.cover,wall
 async function dbPutList(l){try{const db=await idb(),save=l.id===ALL?Object.assign(allMeta,{cover:l.cover,wall:l.wall}):l;db.transaction('lists','readwrite').objectStore('lists').put(recL(save))}catch(e){}}
 async function dbDelList(id){try{const db=await idb();db.transaction('lists','readwrite').objectStore('lists').delete(id)}catch(e){}}
 async function dbAllLists(){const db=await idb();return new Promise((res,rej)=>{const r=db.transaction('lists').objectStore('lists').getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function ymAudio(id) {
+  const key = 'ym_audio:' + id;
+  try {
+    const db = await idb();
+    const cached = await new Promise((res) => {
+      const r = db.transaction('ymaudio').objectStore('ymaudio').get(key);
+      r.onsuccess = () => res(r.result || null);
+      r.onerror = () => res(null);
+    });
+    if (cached) return cached;
+  } catch (e) {}
+  
+  const resp = await fetch('/api/audio?id=' + encodeURIComponent(id));
+  const data = await resp.arrayBuffer();
+  
+  try {
+    const db2 = await idb();
+    db2.transaction('ymaudio', 'readwrite').objectStore('ymaudio').put(data, key);
+  } catch (e) {}
+  
+  return data;
+}
+
+async function ymAudioGet(id) {
+  const key = 'ym_audio:' + id;
+  try {
+    const db = await idb();
+    return new Promise((res) => {
+      const r = db.transaction('ymaudio').objectStore('ymaudio').get(key);
+      r.onsuccess = () => res(r.result || null);
+      r.onerror = () => res(null);
+    });
+  } catch (e) { return null; }
+}
+
+async function ymAudioPut(id, data) {
+  const key = 'ym_audio:' + id;
+  try {
+    const db = await idb();
+    await new Promise((res, rej) => {
+      const tx = db.transaction('ymaudio', 'readwrite');
+      tx.objectStore('ymaudio').put(data, key);
+      tx.oncomplete = res;
+      tx.onerror = () => rej(tx.error);
+    });
+  } catch (e) {}
+}
+
+async function ymAudioDel(id) {
+  const key = 'ym_audio:' + id;
+  try {
+    const db = await idb();
+    db.transaction('ymaudio', 'readwrite').objectStore('ymaudio').delete(key);
+  } catch (e) {}
+}
 async function restore(){
   try{
     const L=await dbAllLists();
