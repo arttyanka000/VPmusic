@@ -432,7 +432,53 @@ function fadeOutOld(){
   g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(0,n+XF);
   try{s.stop(n+XF+.1)}catch(e){}
 }
-function loadBuf(t){return t.buf?Promise.resolve(t.buf):(t.p||(t.p=t.file.arrayBuffer().then(a=>ctx.decodeAudioData(a)).then(b=>{t.buf=b;if(normOn)t.normGain=calcNormGain(b);return t.buf;})))}
+async function loadBuf(t){
+  if (t.buf) return t.buf;           // уже в памяти — отдаём сразу
+  
+  if (!t.p) {                         // кэшируем промис чтобы не грузить дважды
+    const isYm = t.key.startsWith('ym:');
+    
+    // Для YM-треков сначала пробуем кэш IndexedDB
+    let filePromise;
+    if (isYm) {
+      const ymId = t.key.slice(3);
+      filePromise = ymAudio(ymId).then(buf => ctx.decodeAudioData(buf));
+    } else {
+      filePromise = t.file.arrayBuffer().then(a => ctx.decodeAudioData(a));
+    }
+    
+    t.p = filePromise.then(buf => {
+      t.buf = buf;
+      if (normOn) t.normGain = calcNormGain(buf);
+      return buf;
+    });
+  }
+  
+  return t.p;
+}async function loadBuf(t){
+  if (t.buf) return t.buf;           // уже в памяти — отдаём сразу
+  
+  if (!t.p) {                         // кэшируем промис чтобы не грузить дважды
+    const isYm = t.key.startsWith('ym:');
+    
+    // Для YM-треков сначала пробуем кэш IndexedDB
+    let filePromise;
+    if (isYm) {
+      const ymId = t.key.slice(3);
+      filePromise = ymAudio(ymId).then(buf => ctx.decodeAudioData(buf));
+    } else {
+      filePromise = t.file.arrayBuffer().then(a => ctx.decodeAudioData(a));
+    }
+    
+    t.p = filePromise.then(buf => {
+      t.buf = buf;
+      if (normOn) t.normGain = calcNormGain(buf);
+      return buf;
+    });
+  }
+  
+  return t.p;
+}
 function calcNormGain(b){
   let ch=b.numberOfChannels,rms=0,samples=0;
   for(let c=0;c<ch;c++){const d=b.getChannelData(c);for(let k=0;k<d.length;k++){rms+=d[k]*d[k];samples++;}}
