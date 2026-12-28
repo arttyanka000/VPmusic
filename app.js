@@ -321,7 +321,7 @@ function buildBalance(){
 }
 function applyBalance(){if(!balGL)return;balGL.gain.value=balanceL/100;balGR.gain.value=balanceR/100;}
 /* ---------- сохранение ---------- */
-const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('vinyl-player',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('tracks'))d.createObjectStore('tracks',{keyPath:'key'});if(!d.objectStoreNames.contains('lists'))d.createObjectStore('lists',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('vinyl-player',3);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('tracks'))d.createObjectStore('tracks',{keyPath:'key'});if(!d.objectStoreNames.contains('lists'))d.createObjectStore('lists',{keyPath:'id'});if(!d.objectStoreNames.contains('ymaudio'))d.createObjectStore('ymaudio')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const rec=t=>({key:t.key,file:typeof t.file==='object'&&t.file&&typeof t.file.arrayBuffer==='function'?(t.key.startsWith('ym:')?{ym:t.key.slice(3)}:t.file):t.file,title:t.title,artist:t.artist,cover:t.cover,th:t.th,art:t.art,pal:t.pal,gen:t.gen,genre:t.genre,lines:t.lines,offs:t.offs||0,added:t.added});
 async function dbPut(t){try{const db=await idb();await new Promise((res,rej)=>{const tx=db.transaction('tracks','readwrite');tx.objectStore('tracks').put(rec(t));tx.oncomplete=res;tx.onerror=tx.onabort=()=>rej(tx.error)})}catch(e){say($t('track.save_error')+((e&&e.name)||'ошибка'))}}
 async function dbDel(key){try{const db=await idb();db.transaction('tracks','readwrite').objectStore('tracks').delete(key)}catch(e){}}
