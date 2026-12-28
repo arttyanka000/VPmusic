@@ -1,33 +1,17 @@
+// api/track/[id].js
+import { createHmac } from "node:crypto";
+const DEFAULT_TOKEN = "y0__wgBENe9z4cFGN74BiCm1YC5GjCO5v2CCEVQfxAcSavD_icMqUxbFfYp51Uc";
+
 export default async function handler(req, res) {
-  const id = req.query.id;
-  if (!id) return res.status(400).end();
-  
-  // скачиваем метаданные трека из Яндекс.Музыки
-  const trackData = await fetch(`https://api.music.yandex.net/tracks/${id}`);
-  const json = await trackData.json();
-  const result = json.result || {};
-  
-  let streamUrl;
-  if (result.soundGuid) {
-    // получаем URL через API
-    const info = await fetch('https://api.music.yandex.net/tracks/urls?' + 
-      new URLSearchParams({ track: id }).toString());
-    const infoJson = await info.json();
-    streamUrl = infoJson.result?.[id]?.['url'] || result.trackInfo?.recordingUrl;
-  } else {
-    // через локальный файл
-    streamUrl = result.trackInfo?.recordingUrl;
-  }
-  
-  if (!streamUrl) return res.status(404).end();
-  
-  // скачиваем mp3
-  const audioResp = await fetch(streamUrl);
-  
-  // отдаём весь файл целиком (или по частям если есть Range)
-  res.setHeader('Content-Type', 'audio/mpeg');
-  res.setHeader('Cache-Control', 'max-age=604800'); // 7 дней кэш
-  
-  const buf = await audioResp.arrayBuffer();
-  return res.send(buf);
+  const id = (req.query.id || req.url.split("/").pop() || "").replace(/[^0-9]/g,"");
+  if(!id) return res.status(400).json({error:"no id"});
+  const body=[["track-ids",String(id)]].map(([k,v])=>`${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
+  const r=await fetch("https://api.music.yandex.net/tracks/",{
+    method:"POST",body,headers:{
+      "Authorization":`OAuth ${DEFAULT_TOKEN}`,
+      "Content-Type":"application/x-www-form-urlencoded",
+      "User-Agent":"Mozilla/5.0 (Windows NT 10.0; rv:119.0) Gecko/20100101"
+    }
+  });
+  return res.status(200).json(await r.json());
 }
