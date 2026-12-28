@@ -349,7 +349,7 @@ async function restore(){
 
     const all=await dbAll();
     if(all.length){
-      all.sort((a,b)=>a.added-b.added);all.forEach(r=>{const fl=r.file;if(fl&&typeof fl==='object'&&fl.ym!==undefined)r.file={arrayBuffer:()=>fetch('/api/audio?id='+encodeURIComponent(fl.ym)).then(x=>x.arrayBuffer())};tracks.push({...r,buf:null,lines:r.lines||[]})});
+    all.sort((a,b)=>a.added-b.added);all.forEach(r=>{const fl=r.file;if(fl&&typeof fl==='object'&&fl.ym!==undefined)r.file={arrayBuffer:()=>fetch('/api/audio?id='+encodeURIComponent(fl.ym)).then(x=>x.arrayBuffer())};const ex=tracks.find(t=>t.key===r.key);if(ex){Object.assign(ex,r,{buf:null,lines:r.lines||[]})}else tracks.push({...r,buf:null,lines:r.lines||[]})});
       const k=tracks.findIndex(t=>t.key===store('v_cur'));i=k>=0?k:0;ctxT=tracks[i];
       init();await apply(false);say($t('restore.loaded')+tracks.length);
     }
