@@ -342,7 +342,7 @@ async function restore(){
       const j=await(await fetch('/api/track/'+id)).json();
       const tr=Array.isArray(j&&j.result)?j.result[0]:(j&&j.result)||{};
       ymMeta[id]={title:tr.title||'',artist:(tr.artists||[]).map(a=>a.name).join(', '),coverUri:tr.coverUri};
-    }catch(e){}})).then(()=>need.forEach(id=>{if(!T('ym:'+id))ymReg(id)}));
+    }catch(e){}})).then(()=>need.forEach(id=>{let t=T('ym:'+id);if(!t)t=ymReg(id);if(t&&ymMeta[id]&&ymMeta[id].coverUri)t.th=YMuri(ymMeta[id])}));
   }catch(e){}
 
   try{
