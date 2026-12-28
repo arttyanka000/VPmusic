@@ -661,6 +661,7 @@ async function playFrom(tl,start,sh){
   /* YM-трек — автоматически добавляем в плейлист "Вы искали" */
   const plS=getList('pl_searches');
   if(plS&&start.key.startsWith('ym:')&&!plS.keys.includes(start.key)){plS.keys.push(start.key);dbPutList(plS);queueLib()}
+  /* для YM-треков: грузим буфер фоном, но не ждём пока скачается весь файл */
   init();await go(k,true,false);
 }
 async function pickFrom(lid,key){
@@ -669,8 +670,8 @@ async function pickFrom(lid,key){
   if(!t)return;
   const tl=lid==='search'?searchRes:(lid==='ym'?[t]:listTracks(getList(lid)));
   if(t===tracks[i]&&playing){mixOn=false;order=[...tl];ctxT=t;await loadBuf(t).catch(()=>{});await toggle();return}
-  await loadBuf(t);
-  playFrom(tl,t);
+  /* грузим и запускаем */
+  await playFrom(tl,t);
 }
 function toggleIn(l,t){const k=l.keys.indexOf(t.key);if(k>=0)l.keys.splice(k,1);else if(l.id===FAV)l.keys.unshift(t.key);else l.keys.push(t.key);dbPutList(l);queueLib();updFav()}
 function updFav(){const f=isFav(tracks[i]);$('fav').classList.toggle('on',f);$('fav').setAttribute('aria-pressed',f)}
