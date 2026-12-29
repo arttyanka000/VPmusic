@@ -556,8 +556,10 @@ async function apply(play,xf){
   ui();
 }
 const wait=(a,ms)=>Promise.race([a.finished.catch(()=>{}),new Promise(r=>setTimeout(r,ms+200))]);
+let goPend=null;
 async function go(n,play,xf,dir){
-  if(busy||n===i||!tracks.length||!tracks[n])return;
+  if(busy){goPend=[n,play,xf,dir];return}     /* один последний запрос: быстрые «далее» не теряются */
+  if(n===i||!tracks.length||!tracks[n])return;
   init();busy=true;dir=dir||(n>i?1:-1);const was=play===undefined?playing:play;ui();
   const dur=transitionsOn?xfLen*1000:0;
   const sl=$('slide'),targets=pvVis?[sl,$('title').parentElement]:[$('now')];
@@ -574,6 +576,7 @@ async function go(n,play,xf,dir){
     await Promise.all(enter.map(a=>wait(a,dur)));
   }
   busy=false;ui();
+  if(goPend){const a=goPend;goPend=null;if(a[0]!==i)go(a[0],a[1],a[2],a[3])}
 }
 const restart=()=>{if(buf){if(playing)fileStart(0);else off=0}};
 $('play').onclick=toggle;$('nplay').onclick=e=>{e.stopPropagation();toggle()};
