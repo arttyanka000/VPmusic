@@ -801,7 +801,8 @@ function renderPl(){
   const tl=listTracks(l);
   $('plname').textContent=l.name;$('plsub').textContent=pl(tl.length);
   $('plcover').style.backgroundImage=`url('${coverOf(l)}')`;
-  $('plbg').style.backgroundImage=l.wall?`url("${l.wall}")`:'';$('plbg').classList.toggle('on',!!l.wall);$('plbgd').classList.toggle('on',!!l.wall);$('plscr').classList.toggle('wl',!!l.wall);
+  const wl=(l.id===FAV&&favWall)||(l.id===ALL&&allWall)||l.wall;   /* свои обои спец-списков */
+  $('plbg').style.backgroundImage=wl?`url("${wl}")`:'';$('plbg').classList.toggle('on',!!wl);$('plbgd').classList.toggle('on',!!wl);$('plscr').classList.toggle('wl',!!wl);
   $('plgear').style.visibility='visible';$('pladd').style.visibility=l.virtual?'hidden':'visible';
   renderBatch($('pllist'),tl,t=>rowH(t,l.id),'<div class="empty">В плейлисте пока пусто. Нажми «+», чтобы добавить треки.</div>');
   updPlPlay();
