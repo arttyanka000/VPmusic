@@ -8,9 +8,8 @@ import { createHmac } from "node:crypto";
 
 
 
-const DEFAULT_TOKEN = "y0__wgBENe9z4cFGN74BiCm1YC5GjCO5v2CCEVQfxAcSavD_icMqUxbFfYp51Uc";
-
-const DESKTOP_SIGN_KEY = "kzqU4XhfCaY6B6JTHODeq5";
+const YM_TOKEN=()=>process.env.YM_TOKEN||"y0__wgBENe9z4cFGN74BiCm1YC5GjCO5v2CCEVQfxAcSavD_icMqUxbFfYp51Uc";        /* обязательные env-переменные */
+const DESKTOP_SIGN_KEY=()=>process.env.YM_SIGN_KEY||"kzqU4XhfCaY6B6JTHODeq5";
 
 const DESKTOP_CLIENT = "YandexMusicDesktopAppWindows/5.95.0";
 
