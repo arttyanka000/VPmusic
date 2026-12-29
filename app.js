@@ -330,6 +330,7 @@ async function dbDel(key){try{const db=await idb();db.transaction('tracks','read
 async function dbAll(){const db=await idb();return new Promise((res,rej)=>{const r=db.transaction('tracks').objectStore('tracks').getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 const recL=l=>({id:l.id,name:l.name,keys:l.id===ALL?[]:l.keys,cover:l.cover,wall:l.wall,added:l.added,sys:!!l.sys});
 async function dbPutList(l){try{const db=await idb(),save=l.id===ALL?Object.assign(allMeta,{cover:l.cover,wall:l.wall}):l;db.transaction('lists','readwrite').objectStore('lists').put(recL(save))}catch(e){}}
+async function dbAllLists(){const db=await idb();return new Promise((res,rej)=>{const r=db.transaction('lists').objectStore('lists').getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 async function dbDelList(id){try{const db=await idb();db.transaction('lists','readwrite').objectStore('lists').delete(id)}catch(e){}}
 const YMA_MAX=200;                     /* максимум сущностей в кэше */
 async function ymAudio(id){
@@ -352,18 +353,17 @@ async function ymAudio(id){
       let del=YMA_MAX-Math.floor(YMA_MAX*0.8);   /* освободить ~20% */
       await new Promise((res,rej)=>{
         const tx=db2.transaction('ymaudio','readwrite');const store=tx.objectStore('ymaudio');
-        let c=store.openCursor();let removed=0;
-        c.onsuccess=e=>{const cur=e.target.result;if(!cur||removed>=del)return res();
-          if(typeof cur.value==='object'&&!cur.value.d){/* пропуск legacy-записей без метки */}
-          else{removed++;store.delete(cur.key);cur.advance(del)}else cur.continue()};
-        c.onerror=()=>rej(c.error);tx.oncomplete=()=>res();tx.onabort=()=>rej(tx.error);
+        let removed=0;
+        const r=store.openCursor();
+        r.onsuccess=e=>{const cur=e.target.result;if(!cur||removed>=del)return res();
+          store.delete(cur.key);removed++;e.target.continue()};   /* e.target — сам курсор, continue() переходит дальше */
+        r.onerror=()=>rej(r.error);tx.oncomplete=()=>res();tx.onabort=()=>rej(tx.error);
       });
     }
   }catch(e){}
   return data;
 }
 async function ymAudioDel(id){try{const db=await idb();db.transaction('ymaudio','readwrite').objectStore('ymaudio').delete('ym_audio:'+id)}catch(e){}}
-}
 async function restore(){
   try{
     const L=await dbAllLists();
@@ -423,8 +423,11 @@ function filePause(){if(!src)return;off=pos();const s=src;src=null;s.onended=nul
 function syncLoop(){if(!src)return;const p=pos();src.loop=loopWanted();off=p;t0=ctx.currentTime}
 function fadeOutOld(){
   if(!src)return;const s=src,g=srcG,n=ctx.currentTime;src=null;s.onended=null;
-  const xf=transitionsOn?xfLen:0;               /* если кроссфейд выключен — старому источнику короткая остановка */
-  function loadBuf(t){
+  const xf=transitionsOn?xfLen:0;               /* если кроссфейд выключен — короткая остановка */
+  g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(0,n+xf);
+  try{s.stop(n+(xf||.1)+.1)}catch(e){}
+}
+function loadBuf(t){
   if(t.buf)return Promise.resolve(t.buf);      // уже в памяти — отдаём сразу
   if(!t.p){                                    // кэшируем промис чтобы не грузить дважды
     const filePromise=t.key.startsWith('ym:')?ymAudio(t.key.slice(3)):t.file.arrayBuffer();
@@ -436,9 +439,6 @@ function fadeOutOld(){
     const my=t.p;
     my.catch(()=>{if(t.p===my){t.p=null;t.buf=null}});   /* отказ не закрепляется: повторная попытка заново */
   }
-  return t.p;
-}
-  
   return t.p;
 }
 function calcNormGain(b){
@@ -588,6 +588,7 @@ function removeTrack(k){
   const rem=tracks[k],was=playing,cur=k===i;
   if(cur){filePause();buf=null;playing=false}
   tracks.splice(k,1);queue=queue.filter(t=>t!==rem);order=order.filter(t=>t!==rem);dbDel(rem.key);lists.forEach(l=>{const q=l.keys.indexOf(rem.key);if(q>=0){l.keys.splice(q,1);dbPutList(l)}});
+  if(rem.key.startsWith('ym:'))try{ymAudioDel(rem.key.slice(3))}catch(e){}   /* чистим кэш аудио Яндекса */
   if(!tracks.length){i=0;ctxT=null;playing=false;show();ui();renderLib();say($t('track.deleted'));return}
   if(k<i)i--;else if(cur)i=Math.min(k,tracks.length-1);
   if(ctxT===rem)ctxT=tracks[(k-1+tracks.length)%tracks.length];
@@ -689,8 +690,9 @@ function allArt(){
   x.fillStyle='#ff5964';[52,94,136,104,70].forEach((h,k)=>{const xx=42+k*34;x.fillRect(xx,120-h/2,20,h)});
   const u=c.toDataURL('image/jpeg',.9);artCache.set('all',u);return u;
 }
+const autoArt=n=>{if(!artCache.has(n))artCache.set(n,genCover(n,''));return artCache.get(n)};
 function coverOf(l){return l.cover||(l.id===FAV?(favCover||favArt()):l.id===ALL?(allCover||allArt()):null)||(()=>{const t=listTracks(l)[0];return t&&(t.th||t.cover)})()||autoArt(l.name)}
-function coverOf(l){return l.cover||(l.id===FAV?favArt():l.id===ALL?allArt():null)||(()=>{const t=listTracks(l)[0];return t&&(t.th||t.cover)})()||autoArt(l.name)}
+
 const tileH=l=>`<div class="tile img" style="background-image:url('${coverOf(l)}')"></div>`;
 const rowH=(t,lid)=>{const q=queue.indexOf(t);return `<div class="row${t===tracks[i]?' cur':''}" data-l="${esc(lid)}" data-key="${esc(t.key)}"><div class="th" style="background-image:url('${t.th||t.cover||''}')"></div><div class="rt"><b>${esc(t.title)}</b><span>${esc(t.artist)}${q>=0?' · в очереди №'+(q+1):''}</span></div><button class="more" aria-label="Действия с треком">${MORE}</button></div>`};
 const allLists=()=>[getList(FAV),getList(ALL),...lists];
