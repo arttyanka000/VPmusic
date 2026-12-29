@@ -736,7 +736,7 @@ function allArt(){
   x.fillStyle='#ff5964';[52,94,136,104,70].forEach((h,k)=>{const xx=42+k*34;x.fillRect(xx,120-h/2,20,h)});
   const u=c.toDataURL('image/jpeg',.9);artCache.set('all',u);return u;
 }
-const autoArt=n=>{if(!artCache.has(n))artCache.set(n,genCover(n,''));return artCache.get(n)};
+function coverOf(l){return l.cover||(l.id===FAV?(favCover||favArt()):l.id===ALL?(allCover||allArt()):null)||(()=>{const t=listTracks(l)[0];return t&&(t.th||t.cover)})()||autoArt(l.name)}
 function coverOf(l){return l.cover||(l.id===FAV?favArt():l.id===ALL?allArt():null)||(()=>{const t=listTracks(l)[0];return t&&(t.th||t.cover)})()||autoArt(l.name)}
 const tileH=l=>`<div class="tile img" style="background-image:url('${coverOf(l)}')"></div>`;
 const rowH=(t,lid)=>{const q=queue.indexOf(t);return `<div class="row${t===tracks[i]?' cur':''}" data-l="${esc(lid)}" data-key="${esc(t.key)}"><div class="th" style="background-image:url('${t.th||t.cover||''}')"></div><div class="rt"><b>${esc(t.title)}</b><span>${esc(t.artist)}${q>=0?' · в очереди №'+(q+1):''}</span></div><button class="more" aria-label="Действия с треком">${MORE}</button></div>`};
