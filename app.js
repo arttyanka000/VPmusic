@@ -823,9 +823,17 @@ if(!box)return;
 if(q.length<2){box.innerHTML='';return}
 const seq=++ymSeq;
 box.innerHTML='<div class="empty">Ищем в Яндекс.Музыке…</div>';
+async function ymLoad(q){const box=$('yms');
+if(!box)return;
+if(q.length<2){box.innerHTML='';return}
+const seq=++ymSeq;
+box.innerHTML='<div class="empty">Ищем в Яндекс.Музыке…</div>';
 let hits=[],err=null;
 try{const r=await fetch('/api/search?type=tracks&q='+encodeURIComponent(q)+'&page=0');const j=await r.json();hits=(j&&j.result&&j.result.tracks&&j.result.tracks.results)||[]}catch(e){err=e}
 if(seq!==ymSeq)return;
+for(const h of hits)ymMeta[String(h.id)]={title:h.title,artist:(h.artists||[]).map(a=>a.name).join(', '),coverUri:h.coverUri};
+const why=err?(err.message||String(err)):'в Яндексе пусто';
+box.innerHTML=hits.length?hits.slice(0,25).map(ymRowH).join(''):`<div class="empty">Ничего не найдено в Яндекс.Музыке<br><small style="opacity:.6">${why}</small></div>`}
 for(const h of hits)ymMeta[String(h.id)]={title:h.title,artist:(h.artists||[]).map(a=>a.name).join(', '),coverUri:h.coverUri};
 const why=err?(err.message||String(err)):'в Яндексе пусто';
 box.innerHTML=hits.length?hits.slice(0,25).map(ymRowH).join(''):`<div class="empty">Ничего не найдено в Яндекс.Музыке<br><small style="opacity:.6">${why}</small></div>`}
