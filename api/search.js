@@ -91,30 +91,21 @@ export default async function handler(req, res) {
 
 
 
-      const m = link.match(/(?:album|playlist)\/(\d+)/);
-
-      const trm = link.match(/track\/(\d+)/);
-
-      if (trm) {
-
-        json = await ym("/tracks/", [["track-ids", trm[1]]]);
-
-      } else if (m) {
-
-        const kind = m[0].includes("album") ? "albums" : "playlists";
-
-        json = kind === "albums"
-
-          ? await ym(`/albums/${m[1]}`)
-
-          : await ym("/playlists/list", [["playlistIds", m[1]]]);
-
+      const m=link.match(/(?:album|playlist)\/(\d+)/);
+const trm=link.match(/track\/(\d+)/);
+const usr=link.match(/users\/([^/]+)\/playlists\/(\d+)/);      /* user-playlist */
+...
+} else if (usr) {
+  // owner передаём как параметр user-плейлиста: /playlists/list принимает playlistIds;
+  // если доступ приватный, API может требовать owner — тогда раскомментируйте запасной путь:
+  json = await ym("/playlists/list", [["playlistIds", usr[2]]]);
+      
       } else {
-
+       
         return res.status(400).json({ error: "не распознал ссылку" });
-
+     
       }
-
+    
     } else if (path.startsWith("/playlist/")) {
 
       const id = path.split("/").pop();
@@ -133,32 +124,13 @@ export default async function handler(req, res) {
 
       try { ok = !!(await ym("/accounts/users/all")); } catch {}
 
-      return res.status(200).json({ ok, token: process.env.YM_TOKEN ? "env" : "default" });
+      return cors(res).status(200).json({ ok });
 
     } else {
-
-      return res.status(404).json({ error: `неизвестный путь ${path}` });
-
-    }
-
-  } catch (e) {
-
-    return res.status(500).json({ error: String(e?.message ?? e) });
-
-  }
-
-
-
-  // CORS для всех ответов
-
-  res.setHeader("Access-Control-Allow-Origin", "*");
-
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-
-  res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-
-  return res.status(200).json(json);
-
+const APP_ORIGIN=process.env.YM_APP_ORIGIN||"";          /* напр. https://vpmusic-rabotai.vercel.app */
+const cors=res=>{if(APP_ORIGIN)res.setHeader("Access-Control-Allow-Origin",APP_ORIGIN);return res};
+// preflight:
+if(req.method==="OPTIONS")return cors(res).status(200).json({ok:true});
 }
 
 
@@ -235,7 +207,7 @@ async function ym(path, pairs, extraHeaders) {
 
       err = e;
 
-      await new Promise((r) => setTimeout(r, 250 * (i + 1)));
+      if (i < 2) await new Promise((r) => setTimeout(r, 250 * (i + 1)));   /* не спим после последней попытки */
 
     }
 
@@ -251,7 +223,7 @@ async function ym(path, pairs, extraHeaders) {
 
 
 
-  if (!res.ok && token) {
+  if (!res.ok && token && res.status !== 404) {      /* повтор с Bearer только кроме явного 404/отсутствия трека */
 
     headers["Authorization"] = `Bearer ${token}`;
 
