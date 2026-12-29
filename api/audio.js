@@ -8,9 +8,13 @@ import { createHmac } from "node:crypto";
 
 
 
-const UA="Mozilla/5.0 …";
-+ const token=process.env.YM_TOKEN, signKey=process.env.YM_SIGN_KEY;
-+ if(!token||!signKey)return res.status(500).json({error:" YM_TOKEN/YM_SIGN_KEY не заданы"});
+const YM_TOKEN = process.env.YM_TOKEN || "";
+
+const DESKTOP_SIGN_KEY = process.env.YM_SIGN_KEY || ""; // ключ подписи десктоп-приложения
+
+// Домен приложения для CORS (если не задан — как раньше, *)
+
+const APP_ORIGIN = process.env.YM_APP_ORIGIN || "";
 
 const DESKTOP_CLIENT = "YandexMusicDesktopAppWindows/5.95.0";
 
@@ -32,9 +36,17 @@ export default async function handler(req, res) {
 
   if (!id) { const m = url.pathname.match(/\/(\d+)$/); id = m ? m[1] : ""; }
 
-  if (!id) return res.status(400).json({ error: "id?" });
+  if (!id) { res.setHeader("Access-Control-Allow-Origin", APP_ORIGIN || "*"); return res.status(400).json({ error: "id?" }); }
 
 
+
+  if (!YM_TOKEN || !DESKTOP_SIGN_KEY) {
+
+    res.setHeader("Access-Control-Allow-Origin", APP_ORIGIN || "*");
+
+    return res.status(500).json({ error: "YM_TOKEN / YM_SIGN_KEY не заданы (переменные окружения Vercel)" });
+
+  }
 
   // Подпись: message = ts + trackId + quality + codecs.join('') + transport, base64(hmac)[:-1]
 
@@ -62,7 +74,7 @@ export default async function handler(req, res) {
 
         "Accept": "application/json",
 
-        "Authorization": "OAuth " + (process.env.YM_TOKEN || DEFAULT_TOKEN),
+        "Authorization": "OAuth " + YM_TOKEN,
 
         "X-Yandex-Music-Client": DESKTOP_CLIENT
 
@@ -100,7 +112,7 @@ export default async function handler(req, res) {
 
   res.setHeader("Content-Type", (r2.headers.get("content-type") || "audio/mpeg").split(";")[0]);
 
-  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Origin", APP_ORIGIN || "*");
 
   return res.status(200).send(Buffer.from(ab));
 
