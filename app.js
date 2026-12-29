@@ -444,9 +444,10 @@ function filePause(){if(!src)return;off=pos();const s=src;src=null;s.onended=nul
 function syncLoop(){if(!src)return;const p=pos();src.loop=loopWanted();off=p;t0=ctx.currentTime}
 function fadeOutOld(){
   if(!src)return;const s=src,g=srcG,n=ctx.currentTime;src=null;s.onended=null;
-  g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(0,n+XF);
-  try{s.stop(n+XF+.1)}catch(e){}
-}
+  const xf=transitionsOn?xfLen:0;               /* если кроссфейд выключен — старому источнику короткая остановка */
+  g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(0,n+xf);
+  try{s.stop(n+(xf||.1)+.1)}catch(e){}
+ }
 async function loadBuf(t){
   if (t.buf) return t.buf;           // уже в памяти — отдаём сразу
   
