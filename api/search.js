@@ -212,7 +212,7 @@ const TYPE_MAP = {
 
 async function ym(path, pairs, extraHeaders) {
 
-  const base = "https://api-music-yandex-net.proxy.pxx.cx/api.music.yandex.net"; // если нет своего прокси — см. ниже
+  const base = "https://api.music.yandex.net";
 
   const headers = {
 
