@@ -8,9 +8,9 @@ import { createHmac } from "node:crypto";
 
 
 
-const DEFAULT_TOKEN = "y0__wgBENe9z4cFGN74BiCm1YC5GjCO5v2CCEVQfxAcSavD_icMqUxbFfYp51Uc";
-
-const DESKTOP_SIGN_KEY = "kzqU4XhfCaY6B6JTHODeq5"; // ключ подписи десктоп-приложения
+const UA="Mozilla/5.0 …";
++ const token=process.env.YM_TOKEN, signKey=process.env.YM_SIGN_KEY;
++ if(!token||!signKey)return res.status(500).json({error:" YM_TOKEN/YM_SIGN_KEY не заданы"});
 
 const DESKTOP_CLIENT = "YandexMusicDesktopAppWindows/5.95.0";
 
