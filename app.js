@@ -601,7 +601,7 @@ async function apply(play,xf){
   say($t('msg.reading'));
   try{
     await loadBuf(t);buf=t.buf;say('');ctx.resume();
-    if(play){fileStart(0,xf?XF:0);playing=true}
+    if(play){fileStart(0,xf?xfLen:0);playing=true}
     evict(t);schedulePreload(t);
   }catch(e){say($t('player.read_error')+((e&&e.message)||'формат не поддерживается'))}
   ui();
