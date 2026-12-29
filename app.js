@@ -319,9 +319,11 @@ function buildBalance(){
   balGL.connect(balMerger,0,0);balGR.connect(balMerger,0,1);
   applyBalance();
 }
-function applyBalance(){if(!balGL)return;balGL.gain.value=balanceL/100;balGR.gain.value=balanceR/100;}
+/* sqrt-нормализация: в центре (50/50) обе ветки ≈0.707, суммарная мощность ≈ как без маршрута */
+function applyBalance(){if(!balGL)return;balGL.gain.value=Math.sqrt(balanceL/100);balGR.gain.value=Math.sqrt(balanceR/100);}
 /* ---------- сохранение ---------- */
-const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('vinyl-player',3);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('tracks'))d.createObjectStore('tracks',{keyPath:'key'});if(!d.objectStoreNames.contains('lists'))d.createObjectStore('lists',{keyPath:'id'});if(!d.objectStoreNames.contains('ymaudio'))d.createObjectStore('ymaudio')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+let _db=null;
+const idb=()=>_db||(_db=new Promise((res,rej)=>{const r=indexedDB.open('vinyl-player',4);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('tracks'))d.createObjectStore('tracks',{keyPath:'key'});if(!d.objectStoreNames.contains('lists'))d.createObjectStore('lists',{keyPath:'id'});if(!d.objectStoreNames.contains('ymaudio'))d.createObjectStore('ymaudio');if(!d.objectStoreNames.contains('assets'))d.createObjectStore('assets')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
 const rec=t=>({key:t.key,file:typeof t.file==='object'&&t.file&&typeof t.file.arrayBuffer==='function'?(t.key.startsWith('ym:')?{ym:t.key.slice(3)}:t.file):t.file,title:t.title,artist:t.artist,cover:t.cover,th:t.th,art:t.art,pal:t.pal,gen:t.gen,genre:t.genre,lines:t.lines,offs:t.offs||0,added:t.added});
 async function dbPut(t){try{const db=await idb();await new Promise((res,rej)=>{const tx=db.transaction('tracks','readwrite');tx.objectStore('tracks').put(rec(t));tx.oncomplete=res;tx.onerror=tx.onabort=()=>rej(tx.error)})}catch(e){say($t('track.save_error')+((e&&e.name)||'ошибка'))}}
 async function dbDel(key){try{const db=await idb();db.transaction('tracks','readwrite').objectStore('tracks').delete(key)}catch(e){}}
@@ -329,61 +331,38 @@ async function dbAll(){const db=await idb();return new Promise((res,rej)=>{const
 const recL=l=>({id:l.id,name:l.name,keys:l.id===ALL?[]:l.keys,cover:l.cover,wall:l.wall,added:l.added,sys:!!l.sys});
 async function dbPutList(l){try{const db=await idb(),save=l.id===ALL?Object.assign(allMeta,{cover:l.cover,wall:l.wall}):l;db.transaction('lists','readwrite').objectStore('lists').put(recL(save))}catch(e){}}
 async function dbDelList(id){try{const db=await idb();db.transaction('lists','readwrite').objectStore('lists').delete(id)}catch(e){}}
-async function dbAllLists(){const db=await idb();return new Promise((res,rej)=>{const r=db.transaction('lists').objectStore('lists').getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
-async function ymAudio(id) {
-  const key = 'ym_audio:' + id;
-  try {
-    const db = await idb();
-    const cached = await new Promise((res) => {
-      const r = db.transaction('ymaudio').objectStore('ymaudio').get(key);
-      r.onsuccess = () => res(r.result || null);
-      r.onerror = () => res(null);
-    });
-    if (cached) return cached;
-  } catch (e) {}
-  
-  const resp = await fetch('/api/audio?id=' + encodeURIComponent(id));
-  const data = await resp.arrayBuffer();
-  
-  try {
-    const db2 = await idb();
-    db2.transaction('ymaudio', 'readwrite').objectStore('ymaudio').put(data, key);
-  } catch (e) {}
-  
+const YMA_MAX=200;                     /* максимум сущностей в кэше */
+async function ymAudio(id){
+  const key='ym_audio:'+id;
+  try{
+    const db=await idb();
+    const cached=await new Promise(res=>{const r=db.transaction('ymaudio').objectStore('ymaudio').get(key);r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null)});
+    if(cached)return cached.d||cached;              // новый формат {d,t} + старые ArrayBuffer
+  }catch(e){}
+  const resp=await fetch('/api/audio?id='+encodeURIComponent(id));
+  if(!resp.ok)throw new Error('YM audio: HTTP '+resp.status);   /* не кэшируем тела ошибок */
+  const data=await resp.arrayBuffer();
+  try{
+    const db2=await idb();
+    const st=db2.transaction('ymaudio','readwrite').objectStore('ymaudio');
+    st.put({d:data,t:Date.now()},key);
+    // обрезка oldest-first при превышении лимита
+    const cnt=await new Promise(res=>{const r=st.count();r.onsuccess=()=>res(r.result)});
+    if(cnt>YMA_MAX){
+      let del=YMA_MAX-Math.floor(YMA_MAX*0.8);   /* освободить ~20% */
+      await new Promise((res,rej)=>{
+        const tx=db2.transaction('ymaudio','readwrite');const store=tx.objectStore('ymaudio');
+        let c=store.openCursor();let removed=0;
+        c.onsuccess=e=>{const cur=e.target.result;if(!cur||removed>=del)return res();
+          if(typeof cur.value==='object'&&!cur.value.d){/* пропуск legacy-записей без метки */}
+          else{removed++;store.delete(cur.key);cur.advance(del)}else cur.continue()};
+        c.onerror=()=>rej(c.error);tx.oncomplete=()=>res();tx.onabort=()=>rej(tx.error);
+      });
+    }
+  }catch(e){}
   return data;
 }
-
-async function ymAudioGet(id) {
-  const key = 'ym_audio:' + id;
-  try {
-    const db = await idb();
-    return new Promise((res) => {
-      const r = db.transaction('ymaudio').objectStore('ymaudio').get(key);
-      r.onsuccess = () => res(r.result || null);
-      r.onerror = () => res(null);
-    });
-  } catch (e) { return null; }
-}
-
-async function ymAudioPut(id, data) {
-  const key = 'ym_audio:' + id;
-  try {
-    const db = await idb();
-    await new Promise((res, rej) => {
-      const tx = db.transaction('ymaudio', 'readwrite');
-      tx.objectStore('ymaudio').put(data, key);
-      tx.oncomplete = res;
-      tx.onerror = () => rej(tx.error);
-    });
-  } catch (e) {}
-}
-
-async function ymAudioDel(id) {
-  const key = 'ym_audio:' + id;
-  try {
-    const db = await idb();
-    db.transaction('ymaudio', 'readwrite').objectStore('ymaudio').delete(key);
-  } catch (e) {}
+async function ymAudioDel(id){try{const db=await idb();db.transaction('ymaudio','readwrite').objectStore('ymaudio').delete('ym_audio:'+id)}catch(e){}}
 }
 async function restore(){
   try{
@@ -445,53 +424,20 @@ function syncLoop(){if(!src)return;const p=pos();src.loop=loopWanted();off=p;t0=
 function fadeOutOld(){
   if(!src)return;const s=src,g=srcG,n=ctx.currentTime;src=null;s.onended=null;
   const xf=transitionsOn?xfLen:0;               /* если кроссфейд выключен — старому источнику короткая остановка */
-  g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(0,n+xf);
-  try{s.stop(n+(xf||.1)+.1)}catch(e){}
- }
-async function loadBuf(t){
-  if (t.buf) return t.buf;           // уже в памяти — отдаём сразу
-  
-  if (!t.p) {                         // кэшируем промис чтобы не грузить дважды
-    const isYm = t.key.startsWith('ym:');
-    
-    // Для YM-треков сначала пробуем кэш IndexedDB
-    let filePromise;
-    if (isYm) {
-      const ymId = t.key.slice(3);
-      filePromise = ymAudio(ymId).then(buf => ctx.decodeAudioData(buf));
-    } else {
-      filePromise = t.file.arrayBuffer().then(a => ctx.decodeAudioData(a));
-    }
-    
-    t.p = filePromise.then(buf => {
-      t.buf = buf;
-      if (normOn) t.normGain = calcNormGain(buf);
-      return buf;
+  function loadBuf(t){
+  if(t.buf)return Promise.resolve(t.buf);      // уже в памяти — отдаём сразу
+  if(!t.p){                                    // кэшируем промис чтобы не грузить дважды
+    const filePromise=t.key.startsWith('ym:')?ymAudio(t.key.slice(3)):t.file.arrayBuffer();
+    t.p=filePromise.then(a=>ctx.decodeAudioData(a)).then(x=>{
+      t.buf=x;
+      if(normOn&&!t.normGain)t.normGain=calcNormGain(x);
+      return x;
     });
+    const my=t.p;
+    my.catch(()=>{if(t.p===my){t.p=null;t.buf=null}});   /* отказ не закрепляется: повторная попытка заново */
   }
-  
   return t.p;
-}async function loadBuf(t){
-  if (t.buf) return t.buf;           // уже в памяти — отдаём сразу
-  
-  if (!t.p) {                         // кэшируем промис чтобы не грузить дважды
-    const isYm = t.key.startsWith('ym:');
-    
-    // Для YM-треков сначала пробуем кэш IndexedDB
-    let filePromise;
-    if (isYm) {
-      const ymId = t.key.slice(3);
-      filePromise = ymAudio(ymId).then(buf => ctx.decodeAudioData(buf));
-    } else {
-      filePromise = t.file.arrayBuffer().then(a => ctx.decodeAudioData(a));
-    }
-    
-    t.p = filePromise.then(buf => {
-      t.buf = buf;
-      if (normOn) t.normGain = calcNormGain(buf);
-      return buf;
-    });
-  }
+}
   
   return t.p;
 }
@@ -575,7 +521,9 @@ async function findCover(t){
 /* ---------- плеер ---------- */
 async function toggle(){autoPaused=false;
   if(!tracks.length){say($t('mix.load_no_tracks')+': свайп вверх, кнопка «Загрузить»');return}
-  init();await ctx.resume();if(!buf){try{await loadBuf(tracks[i])}catch(e){return}}
+  init();await ctx.resume();
+  if(!buf){try{buf=await loadBuf(tracks[i])}catch(e){return}}
+  if(!buf)return;
   if(playing){filePause();playing=false}else{fileStart(off>=buf.duration-.05?0:off);playing=true}
   ui();
 }
