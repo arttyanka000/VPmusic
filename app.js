@@ -823,7 +823,7 @@ try{const r=await fetch('/api/search?type=tracks&q='+encodeURIComponent(q)+'&pag
 if(seq!==ymSeq)return;
 for(const h of hits)ymMeta[String(h.id)]={title:h.title,artist:(h.artists||[]).map(a=>a.name).join(', '),coverUri:h.coverUri};
 const why=err?(err.message||String(err)):'в Яндексе пусто';
-box.innerHTML=hits.length?hits.slice(0,25).map(ymRowH).join(''):`<div class="empty">Ничего не найдено в Яндекс.Музыке<br><small style="opacity:.6">${why}</small></div>`}
+box.innerHTML=hits.length?hits.slice(0,25).map(ymRowH).join(''):`<div class="empty">Ничего не найдено в Яндекс.Музыке<br><small style="opacity:.6">${why}</small></div>`
 let searchDebounce;$('q').oninput=()=>{clearTimeout(searchDebounce);searchDebounce=setTimeout(()=>{renderSearch();ymLoad($('q').value.trim())},90)};
 /* создание плейлиста */
 let newCover=null;
