@@ -511,15 +511,16 @@ function evict(keep){   /* в памяти держим только текущ�
   tracks.forEach(t=>{if(t!==keep&&t!==nx&&(t.buf||t.p)){t.buf=null;t.p=null}});
 }
 function schedulePreload(t){clearTimeout(preT);preT=setTimeout(()=>{if(tracks[i]===t&&many()){const nx=tracks[peekNext()];if(nx&&nx!==t)loadBuf(nx).catch(()=>{})}},3500)}
-function scratchStart(){if(buf)scr={last:off,lt:performance.now(),timer:setInterval(grain,40)}}
+function scratchStart(){if(scratchOn&&buf)scr={last:off,lt:performance.now(),timer:setInterval(grain,40)}}
 function scratchStop(){if(scr){clearInterval(scr.timer);scr=null}}
 function grain(){
   if(!scr||!buf)return;const now=performance.now(),dtr=(now-scr.lt)/1000;if(dtr<=0)return;
   const v=(off-scr.last)/dtr,from=scr.last;scr.last=off;scr.lt=now;
-  if(Math.abs(v)<.15)return;
+  const sens=scratchSens||1,vv=v*sens;          /* чувствительность масштабирует скорость прокрутки */
+  if(Math.abs(vv)<.15)return;
   const fwd=v>0,start=fwd?from:0;if(from<0||from>=buf.duration)return;
   const s=ctx.createBufferSource(),g=ctx.createGain(),n=ctx.currentTime;
-  const rt=Math.min(Math.abs(v),4);s.buffer=fwd?buf:slice(from,.08*rt);s.playbackRate.value=rt;
+  const rt=Math.min(Math.abs(vv),4);s.buffer=fwd?buf:slice(from,.08*Math.max(rt,1));s.playbackRate.value=rt;
   g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(.9,n+.012);g.gain.setValueAtTime(.9,n+.045);g.gain.linearRampToValueAtTime(0,n+.07);
   s.connect(g).connect(an);s.start(n,start);s.stop(n+.075);
 }
