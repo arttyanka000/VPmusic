@@ -785,7 +785,7 @@ async function pickFrom(lid,key){
   if(!t)return;
   const tl=lid==='search'?searchRes:(lid==='ym'?[t]:listTracks(getList(lid)));
   if(t===tracks[i]&&playing){mixOn=false;order=[...tl];ctxT=t;await loadBuf(t).catch(()=>{});await toggle();return}
-    if(start.key.startsWith('ym:')||!t.buf){loadBuf(t).catch(()=>{})}
+    if(t.key.startsWith('ym:')||!t.buf)loadBuf(t).catch(()=>{});
   await playFrom(tl,t);
 }
 function toggleIn(l,t){const k=l.keys.indexOf(t.key);if(k>=0)l.keys.splice(k,1);else if(l.id===FAV)l.keys.unshift(t.key);else l.keys.push(t.key);dbPutList(l);queueLib();updFav()}
