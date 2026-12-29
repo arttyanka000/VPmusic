@@ -546,13 +546,15 @@ function show(){
 }
 async function apply(play,xf){
   const t=tracks[i];store('v_cur',t.key);
-  if(xf&&src)fadeOutOld();else filePause();buf=null;off=0;xfDone=false;playing=false;show();ui();
+  if(!xf)filePause();               /* при кроссфейде старый звук продолжает играть, пока грузится новый */
+  buf=null;off=0;xfDone=false;playing=false;show();ui();
   say($t('msg.reading'));
   try{
     await loadBuf(t);buf=t.buf;say('');ctx.resume();
+    if(xf&&src)fadeOutOld();       /* глушим уже готовый старый источник */
     if(play){fileStart(0,xf?xfLen:0);playing=true}
     evict(t);schedulePreload(t);
-  }catch(e){say($t('player.read_error')+((e&&e.message)||'формат не поддерживается'))}
+  }catch(e){if(xf&&src)filePause();say($t('player.read_error')+((e&&e.message)||'формат не поддерживается'))}
   ui();
 }
 const wait=(a,ms)=>Promise.race([a.finished.catch(()=>{}),new Promise(r=>setTimeout(r,ms+200))]);
