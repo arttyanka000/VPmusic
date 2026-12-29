@@ -8,8 +8,21 @@ import { createHmac } from "node:crypto";
 
 
 
-const YM_TOKEN=()=>process.env.YM_TOKEN||"y0__wgBENe9z4cFGN74BiCm1YC5GjCO5v2CCEVQfxAcSavD_icMqUxbFfYp51Uc";        /* обязательные env-переменные */
-const DESKTOP_SIGN_KEY=()=>process.env.YM_SIGN_KEY||"kzqU4XhfCaY6B6JTHODeq5";
+const YM_TOKEN = process.env.YM_TOKEN || "";
+
+const DESKTOP_SIGN_KEY = process.env.YM_SIGN_KEY || "";
+
+// Домен приложения для CORS (если не задан — прокси открыт для всех, как раньше)
+
+const APP_ORIGIN = process.env.YM_APP_ORIGIN || "";
+
+const corsHeaders = (res) => {
+
+  if (APP_ORIGIN) res.setHeader("Access-Control-Allow-Origin", APP_ORIGIN);
+
+  return res;
+
+};
 
 const DESKTOP_CLIENT = "YandexMusicDesktopAppWindows/5.95.0";
 
@@ -21,7 +34,7 @@ export default async function handler(req, res) {
 
   if (req.method === "OPTIONS") {
 
-    return res.status(200).json({ ok: true });
+    return corsHeaders(res).status(200).json({ ok: true });
 
   }
 
@@ -77,7 +90,7 @@ export default async function handler(req, res) {
 
       const ids = Array.isArray(body.ids) ? body.ids : Object.values(body.ids ?? {});
 
-      if (!ids.length) return res.status(400).json({ error: "ids?" });
+      if (!ids.length) return corsHeaders(res).status(400).json({ error: "ids?" });
 
       json = await ym("/tracks/", ids.map((id) => ["track-ids", String(id)]));
 
@@ -87,25 +100,44 @@ export default async function handler(req, res) {
 
       const link = String(body.link ?? "").trim();
 
-      if (!link) return res.status(400).json({ error: "link?" });
+      if (!link) return corsHeaders(res).status(400).json({ error: "link?" });
 
 
 
-      const m=link.match(/(?:album|playlist)\/(\d+)/);
-const trm=link.match(/track\/(\d+)/);
-const usr=link.match(/users\/([^/]+)\/playlists\/(\d+)/);      /* user-playlist */
-...
-} else if (usr) {
-  // owner передаём как параметр user-плейлиста: /playlists/list принимает playlistIds;
-  // если доступ приватный, API может требовать owner — тогда раскомментируйте запасной путь:
-  json = await ym("/playlists/list", [["playlistIds", usr[2]]]);
-      
+      const m = link.match(/(?:album|playlist)\/(\d+)/);
+
+      const trm = link.match(/track\/(\d+)/);
+
+      const usr = link.match(/users\/([^/]+)\/playlists\/(\d+)/);
+
+      if (trm) {
+
+        json = await ym("/tracks/", [["track-ids", trm[1]]]);
+
+      } else if (usr) {
+
+        // users/{owner}/playlists/{id} — приватный плейлист; owner нужен, когда API его требует
+
+        const [, owner, id] = usr;
+
+        json = await ym("/playlists/list", [["playlistIds", id], ["owner", owner]]);
+
+      } else if (m) {
+
+        const kind = m[0].includes("album") ? "albums" : "playlists";
+
+        json = kind === "albums"
+
+          ? await ym(`/albums/${m[1]}`)
+
+          : await ym("/playlists/list", [["playlistIds", m[1]]]);
+
       } else {
-       
-        return res.status(400).json({ error: "не распознал ссылку" });
-     
+
+        return corsHeaders(res).status(400).json({ error: "не распознал ссылку" });
+
       }
-    
+
     } else if (path.startsWith("/playlist/")) {
 
       const id = path.split("/").pop();
@@ -124,13 +156,32 @@ const usr=link.match(/users\/([^/]+)\/playlists\/(\d+)/);      /* user-playlist 
 
       try { ok = !!(await ym("/accounts/users/all")); } catch {}
 
-      return cors(res).status(200).json({ ok });
+      return corsHeaders(res).status(200).json({ ok });
 
     } else {
-const APP_ORIGIN=process.env.YM_APP_ORIGIN||"";          /* напр. https://vpmusic-rabotai.vercel.app */
-const cors=res=>{if(APP_ORIGIN)res.setHeader("Access-Control-Allow-Origin",APP_ORIGIN);return res};
-// preflight:
-if(req.method==="OPTIONS")return cors(res).status(200).json({ok:true});
+
+      return corsHeaders(res).status(404).json({ error: `неизвестный путь ${path}` });
+
+    }
+
+  } catch (e) {
+
+    return corsHeaders(res).status(500).json({ error: String(e?.message ?? e) });
+
+  }
+
+
+
+  // CORS для всех ответов
+
+  corsHeaders(res);
+
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+
+  return res.status(200).json(json);
+
 }
 
 
@@ -177,7 +228,7 @@ async function ym(path, pairs, extraHeaders) {
 
   }
 
-  const token = process.env.YM_TOKEN || DEFAULT_TOKEN;
+  const token = YM_TOKEN;
 
   headers["Authorization"] = `OAuth ${token}`;
 
@@ -207,7 +258,7 @@ async function ym(path, pairs, extraHeaders) {
 
       err = e;
 
-      if (i < 2) await new Promise((r) => setTimeout(r, 250 * (i + 1)));   /* не спим после последней попытки */
+      if (i < 2) await new Promise((r) => setTimeout(r, 250 * (i + 1)));
 
     }
 
@@ -223,7 +274,7 @@ async function ym(path, pairs, extraHeaders) {
 
 
 
-  if (!res.ok && token && res.status !== 404) {      /* повтор с Bearer только кроме явного 404/отсутствия трека */
+  if (!res.ok && token && res.status !== 404) {
 
     headers["Authorization"] = `Bearer ${token}`;
 
