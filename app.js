@@ -430,7 +430,8 @@ const loopWanted=()=>!many()||rep===2;
 const pos=()=>{if(!buf)return 0;const p=src?off+ctx.currentTime-t0:off;return src&&src.loop?p%buf.duration:Math.min(p,buf.duration)};
 function fileStart(from,fade){
   filePause();const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf;s.loop=loopWanted();
-  const trGain=normOn?(buf&&buf.normGain?buf.normGain:1):1;
+  let trGain=1;
+  if(normOn&&buf){const tr=tracks[i];if(tr&&tr.normGain)trGain=tr.normGain;else{trGain=calcNormGain(buf);if(tr)tr.normGain=trGain}}
   const n=ctx.currentTime;g.gain.setValueAtTime(fade?0:trGain,n);if(fade)g.gain.linearRampToValueAtTime(trGain,n+fade);
   if(Math.abs(balanceL-50)>1||Math.abs(balanceR-50)>1){buildBalance();s.connect(g).connect(balSplit).connect(balMerger).connect(an);}
   else s.connect(g).connect(an);
