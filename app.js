@@ -416,7 +416,7 @@ for (const r of all) {
     fileObj = fl;
   }
   
-    if(T(r.key))return;
+    if(T(r.key))continue;   /* трек уже в tracks (обычно из ymReg) — пропускаем, но не прерываем восстановление */
   tracks.push({ ...r, file: fileObj, buf: null, lines: r.lines || [] });
 }
       const k=tracks.findIndex(t=>t.key===store('v_cur'));i=k>=0?k:0;ctxT=tracks[i];
