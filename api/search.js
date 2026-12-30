@@ -220,7 +220,6 @@ const headers = {
   "Origin": "https://music.yandex.ru",
   "Referer": "https://music.yandex.ru/"
 };
-  if (extraHeaders) Object.assign(headers, extraHeaders);
 
   if (pairs && pairs.length) {
 
