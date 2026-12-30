@@ -280,9 +280,11 @@ async function ym(path, pairs, extraHeaders) {
 
   }
 
-  if (!res.ok) throw new Error(`${res.status} на ${path}`);
-
-  return await res.json();
+  if (!res.ok) {
+  const text = await res.text();
+  throw new Error(`${res.status} на ${path}: ${text.slice(0, 200)}`);
+}
+return await res.json();
 
 }
 
