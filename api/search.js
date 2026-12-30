@@ -248,7 +248,7 @@ async function ym(path, pairs, extraHeaders) {
 
     try {
 
-      res = await fetch(base + path, { headers, body, signal: AbortSignal.timeout(12000) });
+      res = await fetch(base + path, { headers, body });
 
       break;
 
