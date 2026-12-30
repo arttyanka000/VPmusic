@@ -66,9 +66,11 @@ export default async function handler(req, res) {
 
       const type = TYPE_MAP[typeRaw] ?? typeRaw;
 
-      // 451 на /search — Яндекс отбивает запросы из Vercel без Origin/Referer. Пробуем с ними
-      const hdrs={ "Origin": "https://music.yandex.ru", "Referer": "https://music.yandex.ru/" };
-      json = await ym(`/search?text=${q}&type=${type}&page=${page}`, null, hdrs);
+      json = await ym(`/search?text=${q}&type=${type}&page=${page}`, null, {
+  "X-Yandex-Music-Client": DESKTOP_CLIENT,
+  "Origin": "https://music.yandex.ru",
+  "Referer": "https://music.yandex.ru/"
+});
 
     } else if (path === "/recommendations") {
 
