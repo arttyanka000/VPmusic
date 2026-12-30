@@ -214,8 +214,7 @@ async function ym(path, pairs, extraHeaders) {
 
   const base = "https://api.music.yandex.net";
 
-  const headers = {                 ← ЭТА СТРОКА ПРОПАЛА
-  
+  const headers = {
     "User-Agent": "Mozilla/5.0 …",
     "Accept": "application/json"
   };
