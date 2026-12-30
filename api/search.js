@@ -263,12 +263,9 @@ async function ym(path, pairs, extraHeaders) {
   }
 
   if (!res) {
-
-    const c = (err && err.cause) || err || {};
-
-    throw new Error(`сеть на ${path}: ${c.code ?? c.name ?? c.message ?? "unknown"}`);
-
-  }
+  const c = (err && err.cause) || err || {};
+  throw new Error(`сеть на ${path}: name=${c.name ?? '?'} code=${c.code ?? '?'} msg=${c.message ?? '?'}`);
+}
 
 
 
