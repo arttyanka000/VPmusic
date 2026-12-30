@@ -214,12 +214,11 @@ async function ym(path, pairs, extraHeaders) {
 
   const base = "https://api.music.yandex.net";
 
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; rv:119.0) Gecko/20100101 Firefox/119.0",
-
+  const headers = {                 ← ЭТА СТРОКА ПРОПАЛА
+  
+    "User-Agent": "Mozilla/5.0 …",
     "Accept": "application/json"
-
   };
-
   if (extraHeaders) Object.assign(headers, extraHeaders);
 
   if (pairs && pairs.length) {
