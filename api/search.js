@@ -213,25 +213,25 @@ const TYPE_MAP = {
 // 3 попытки на сетевых ошибках + ретрай с Bearer вместо OAuth, если токен задан и ответ не 200.
 
 async function ym(path, pairs, extraHeaders) {
-
- const base = "https://api.music.yandex.net";
-
-const headers = {
-  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; rv:119.0) Gecko/20100101 Firefox/119.0",
-  "Accept": "application/json",
-  "Origin": "https://music.yandex.ru",
-  "Referer": "https://music.yandex.ru/"
-};
+  const base = "https://api.music.yandex.net";
+  const headers = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; rv:119.0) Gecko/20100101 Firefox/119.0",
+    "Accept": "application/json",
+    "X-Yandex-Music-Client": DESKTOP_CLIENT   // ← ДОБАВЛЕНО — критично!
+  };
 
   if (pairs && pairs.length) {
-
     headers["Content-Type"] = "application/x-www-form-urlencoded";
-
   }
 
   const token = YM_TOKEN;
+  if (token) {                                  // ← ДОБАВЛЕНО — только если токен непустой
+    headers["Authorization"] = `OAuth ${token}`;
+  }
 
-  headers["Authorization"] = `OAuth ${token}`;
+  if (extraHeaders) {                           // ← ДОБАВЛЕНО — мёрдж заголовков
+    Object.assign(headers, extraHeaders);
+  }
 
 
 
