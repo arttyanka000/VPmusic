@@ -212,11 +212,13 @@ const TYPE_MAP = {
 
 async function ym(path, pairs, extraHeaders) {
 
-  const base = "https://api.music.yandex.net";
+ const base = "https://api.music.yandex.net";
 
-  const headers = {
+const headers = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; rv:119.0) Gecko/20100101 Firefox/119.0",
-  "Accept": "application/json"
+  "Accept": "application/json",
+  "Origin": "https://music.yandex.ru",
+  "Referer": "https://music.yandex.ru/"
 };
   if (extraHeaders) Object.assign(headers, extraHeaders);
 
