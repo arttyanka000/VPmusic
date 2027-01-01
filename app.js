@@ -653,7 +653,7 @@ pv.addEventListener('pointerup',e=>{
 pv.addEventListener('pointercancel',()=>{if(g&&g.v)pvReset();g=null});
 function openPlayer(){
   if(!tracks.length){say($t('mix.load_no_tracks'));return}
-  clearTimeout(closeLibT);playerClosing=false;pv.classList.remove('closing');pvReset();pvVis=true;cvDirty=true;lastUi=0;lastAng=NaN;
+  clearTimeout(closeLibT);playerClosing=false;pv.classList.remove('closing');pvReset();pvVis=true;cvDirty=true;lastUi=0;lastAng=NaN;last=performance.now();
   pv.classList.add('on');pv.setAttribute('aria-hidden','false');document.body.classList.add('pvon');sizeCv();wakeDraw();
 }
 function closePlayer(){
