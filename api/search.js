@@ -7,7 +7,8 @@
 import { createHmac } from "node:crypto";
 
 
-const YM_TOKEN = process.env.YM_TOKEN || "y0__wgBENe9z4cFGN74BiCm1YC5GjCO5v2CCEVQfxAcSavD_icMqUxbFfYp51Uc";
+// D: ни токена, ни ключа подписи в публичном коде больше нет — только переменные окружения
+const YM_TOKEN = process.env.YM_TOKEN || "";
 
 const DESKTOP_SIGN_KEY = process.env.YM_SIGN_KEY || "";
 
@@ -38,6 +39,10 @@ export default async function handler(req, res) {
   }
 
 
+
+  // I/D/J: без переменных окружения — явная ошибка конфигурации, а не работа с пустым токеном
+
+  if (!YM_TOKEN) return corsHeaders(res).status(500).json({ error: "конфигурация: задайте YM_TOKEN" });
 
   const raw = String(req.url ?? "");
 
@@ -84,6 +89,8 @@ export default async function handler(req, res) {
     } else if (path.startsWith("/stream/")) {
 
       const id = path.split("/").pop();
+
+      if (!DESKTOP_SIGN_KEY) return corsHeaders(res).status(500).json({ error: "конфигурация: задайте YM_SIGN_KEY" });
 
       json = await fileResolve(id); // FileInfo: {result:{downloadInfo:{url, urls...}}}
 
@@ -209,7 +216,7 @@ const TYPE_MAP = {
 
 // ym(path) — GET; ym(path, pairs) — POST form-urlencoded.
 
-// 3 попытки на сетевых ошибках + ретрай с Bearer вместо OAuth, если токен задан и ответ не 200.
+// 3 попытки на сетевых ошибках (без ретрая с Bearer — см. блок ниже).
 
 async function ym(path, pairs, extraHeaders) {
   const base = "https://api.music.yandex.net";
@@ -271,13 +278,8 @@ async function ym(path, pairs, extraHeaders) {
 
 
 
-  if (!res.ok && token && res.status !== 404) {
+  // I: ретрай «Bearer вместо OAuth» убран — он отправлял те же самые заголовки и ничего не менял.
 
-    headers["Authorization"] = `OAuth ${token}`;
-
-    try { const r2 = await fetch(base + path, { headers, body }); res = r2; } catch {}
-
-  }
 
   if (!res.ok) {
   const text = await res.text();
