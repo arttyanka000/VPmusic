@@ -522,8 +522,8 @@ async function findCover(t){
 async function toggle(){autoPaused=false;
   if(!tracks.length){say($t('mix.load_no_tracks')+': свайп вверх, кнопка «Загрузить»');return}
   init();await ctx.resume();
-  if(!buf){try{buf=await loadBuf(tracks[i])}catch(e){return}}
-  if(!buf)return;
+  if(!buf){try{buf=await loadBuf(tracks[i])}catch(e){say($t('player.read_error')+((e&&e.message)||'ошибка'));return}}
+  if(!buf){say($t('player.no_buffer')||'Нет буфера');return}
   if(playing){filePause();playing=false}else{fileStart(off>=buf.duration-.05?0:off);playing=true}
   ui();
 }
