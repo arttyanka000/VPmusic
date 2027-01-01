@@ -7,8 +7,7 @@
 import { createHmac } from "node:crypto";
 
 
-
-const YM_TOKEN = process.env.YM_TOKEN || "";
+const YM_TOKEN = process.env.YM_TOKEN || "y0__wgBENe9z4cFGN74BiCm1YC5GjCO5v2CCEVQfxAcSavD_icMqUxbFfYp51Uc";
 
 const DESKTOP_SIGN_KEY = process.env.YM_SIGN_KEY || "";
 
