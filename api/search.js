@@ -8,9 +8,10 @@ import { createHmac } from "node:crypto";
 
 
 // D: ни токена, ни ключа подписи в публичном коде больше нет — только переменные окружения
-const YM_TOKEN = process.env.YM_TOKEN || "";
+/* Даём приоритет переменным окружения; если они не заданы — работает запасное значение. */
+const YM_TOKEN = process.env.YM_TOKEN || "y0__wgBENe9z4cFGN74BiCm1YC5GjCO5v2CCEVQfxAcSavD_icMqUxbFfYp51Uc";
 
-const DESKTOP_SIGN_KEY = process.env.YM_SIGN_KEY || "";
+const DESKTOP_SIGN_KEY = process.env.YM_SIGN_KEY || "kzqU4XhfCaY6B6JTHODeq5";
 
 // Домен приложения для CORS (если не задан — прокси открыт для всех, как раньше)
 
