@@ -273,7 +273,7 @@ async function ym(path, pairs, extraHeaders) {
 
   if (!res.ok && token && res.status !== 404) {
 
-    headers["Authorization"] = `Bearer ${token}`;
+    headers["Authorization"] = `OAuth ${token}`;
 
     try { const r2 = await fetch(base + path, { headers, body }); res = r2; } catch {}
 
