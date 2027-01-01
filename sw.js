@@ -1,4 +1,10 @@
-const CACHE='vp-v16';
+/* VP music — service worker, кэш v17 */
+
+const CACHE='vp-v17'; /* G: версия поднята; /api/* больше не кэшируется, 206 — тоже */
+
+/* G: только статические файлы оболочки — manifest.json и PNG-иконки пока отсутствуют
+   в репозитории (см. отчёт); когда появятся, добавить их обратно в SHELL,
+   иначе cache.addAll падает и worker не устанавливается */
 
 const SHELL=[
 
@@ -8,21 +14,9 @@ const SHELL=[
 
   './style.css',
 
-  './app.js',
-
-  './manifest.json',
-
-  './icon-180.png',
-
-  './icon-192.png',
-
-  './icon-512.png',
-
-  './icon-maskable-512.png'
+  './app.js'
 
 ];
-
-
 
 self.addEventListener('install',event=>{
 
@@ -66,6 +60,10 @@ self.addEventListener('fetch',event=>{
 
   if(url.origin!==self.location.origin)return;
 
+  /* G: /api/* не кэшируем — треки и так живут в IndexedDB, а ответ Vercel больше ~4.5 МБ */
+
+  if(url.pathname.startsWith('/api/'))return;
+
 
 
   if(req.mode==='navigate'){
@@ -76,7 +74,7 @@ self.addEventListener('fetch',event=>{
 
         const res=await fetch(req);
 
-        if(res.ok){const cache=await caches.open(CACHE);await cache.put(new URL('./index.html',self.registration.scope),res.clone())}
+        if(res.status===200){const cache=await caches.open(CACHE);await cache.put(new URL('./index.html',self.registration.scope),res.clone())}
 
         return res;
 
@@ -98,7 +96,7 @@ self.addEventListener('fetch',event=>{
 
       const res=await fetch(req);
 
-      if(res.ok)await cache.put(req,res.clone());
+      if(res.status===200)await cache.put(req,res.clone());   /* не кэшируем 206 и прочие не-200 */
 
       return res;
 
@@ -107,4 +105,3 @@ self.addEventListener('fetch',event=>{
   })());
 
 });
-

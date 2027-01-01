@@ -198,18 +198,18 @@
     <h3 class="sg" data-i18n="settings.transitions">Переходы</h3>
     <div class="scard">
       <label class="sw" style="margin-top:0"><input type="checkbox" id="trOn"><i></i><span data-i18n="settings.transitions">Плавные переходы между треками</span></label>
-      <div class="srange"><div><span>Длина перехода</span><span id="trLenLab">5с</span></div><input type="range" id="trLen" min="0" max="10" step="0.5" aria-label="Длина перехода"></div>
+      <div class="srange"><div><span data-i18n="settings.xf_len">Длина перехода</span><span id="trLenLab">0.5с</span></div><input type="range" id="trLen" min="0" max="10" step="0.5" aria-label="Длина перехода"></div>
     </div>
     <h3 class="sg" data-i18n="settings.scratch">Скретч</h3>
     <div class="scard">
       <label class="sw" style="margin-top:0"><input type="checkbox" id="scOn"><i></i><span data-i18n="settings.scratch">Скретч пластинкой</span></label>
-      <div class="srange"><div><span>Чувствительность</span><span id="scSensLab">1</span></div><input type="range" id="scSens" min="0.1" max="3" step="0.1" aria-label="Чувствительность скретча"></div>
+      <div class="srange"><div><span data-i18n="settings.sens">Чувствительность</span><span id="scSensLab">1</span></div><input type="range" id="scSens" min="0.1" max="3" step="0.1" aria-label="Чувствительность скретча"></div>
     </div>
     <h3 class="sg" data-i18n="settings.norm">Звук</h3>
     <div class="scard">
       <label class="sw" style="margin-top:0"><input type="checkbox" id="noOn"><i></i><span data-i18n="settings.norm">Нормализация громкости между треками</span></label>
-      <div class="srange"><div><span>Баланс L</span><span id="balLLab">50</span></div><input type="range" id="balL" min="0" max="100" aria-label="Баланс левый канал"></div>
-      <div class="srange"><div><span>Баланс R</span><span id="balRLab">50</span></div><input type="range" id="balR" min="0" max="100" aria-label="Баланс правый канал"></div>
+      <div class="srange"><div><span data-i18n="settings.bal_l">Баланс L</span><span id="balLLab">50</span></div><input type="range" id="balL" min="0" max="100" aria-label="Баланс левый канал"></div>
+      <div class="srange"><div><span data-i18n="settings.bal_r">Баланс R</span><span id="balRLab">50</span></div><input type="range" id="balR" min="0" max="100" aria-label="Баланс правый канал"></div>
     </div>
     <h3 class="sg" data-i18n="settings.lang">Язык</h3>
     <div class="scard">
@@ -217,13 +217,13 @@
     </div>
     <h3 class="sg" data-i18n="settings.special_lists">Специальные списки</h3>
     <div class="scard">
-      <div class="srow" style="margin-top:8px"><div class="wp" id="fcp"></div><div class="wpt"><b>Обложка «Избранное»</b><span>Специальная обложка для избранного</span></div></div>
+      <div class="srow" style="margin-top:8px"><div class="wp" id="fcp"></div><div class="wpt"><b data-i18n="settings.fav_cover">Обложка «Избранное»</b><span data-i18n="settings.fav_cover_sub">Специальная обложка для избранного</span></div></div>
       <div class="srow2"><label class="glass btn">Выбрать<input type="file" id="fcf" class="hid" accept="image/*"></label><button class="glass btn" id="fcx">Убрать</button></div>
-      <div class="srow" style="margin-top:8px"><div class="wp" id="fwp"></div><div class="wpt"><b>Обои «Избранное»</b><span>Фон для страницы избранного</span></div></div>
+      <div class="srow" style="margin-top:8px"><div class="wp" id="fwp"></div><div class="wpt"><b data-i18n="settings.fav_wall">Обои «Избранное»</b><span data-i18n="settings.fav_wall_sub">Фон для страницы избранного</span></div></div>
       <div class="srow2"><label class="glass btn">Выбрать<input type="file" id="fwf" class="hid" accept="image/*"></label><button class="glass btn" id="fwx">Убрать</button></div>
-      <div class="srow" style="margin-top:8px"><div class="wp" id="acp"></div><div class="wpt"><b>Обложка «Все треки»</b><span>Специальная обложка для всех треков</span></div></div>
+      <div class="srow" style="margin-top:8px"><div class="wp" id="acp"></div><div class="wpt"><b data-i18n="settings.all_cover">Обложка «Все треки»</b><span data-i18n="settings.all_cover_sub">Специальная обложка для всех треков</span></div></div>
       <div class="srow2"><label class="glass btn">Выбрать<input type="file" id="acf" class="hid" accept="image/*"></label><button class="glass btn" id="acx">Убрать</button></div>
-      <div class="srow" style="margin-top:8px"><div class="wp" id="awp"></div><div class="wpt"><b>Обои «Все треки»</b><span>Фон для страницы всех треков</span></div></div>
+      <div class="srow" style="margin-top:8px"><div class="wp" id="awp"></div><div class="wpt"><b data-i18n="settings.all_wall">Обои «Все треки»</b><span data-i18n="settings.all_wall_sub">Фон для страницы всех треков</span></div></div>
       <div class="srow2"><label class="glass btn">Выбрать<input type="file" id="awf" class="hid" accept="image/*"></label><button class="glass btn" id="awx">Убрать</button></div>
     </div>
     <h3 class="sg" data-i18n="settings.export_import">Импорт / Экспорт</h3>
