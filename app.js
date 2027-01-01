@@ -6,7 +6,7 @@ const XF=5,SEC_PER_TURN=8,NB=14,EMPTY='Неизвестный исполните
 
 const IP='<path d="M8 5v14l11-7z"/>',IPA='<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
 
-const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){if(v!==undefined)say($t('msg.save_error'));return null}}; /* при ошибке записи сообщаем, а не проглатываем молча */
 
 
 
@@ -258,7 +258,51 @@ const TR={
 
     'msg.import_err':'Ошибка импорта: ',
 
-    'msg.nothing_to_import':'Нет данных для импорта'
+    'msg.nothing_to_import':'Нет данных для импорта',
+
+    'msg.save_error':'Не удалось сохранить настройку — нет места в localStorage',
+
+    'msg.db_blocked':'База открыта в другой вкладке — закрой лишние вкладки и открой заново',
+
+    'search.y_searching':'Ищем в Яндекс.Музыке…',
+
+    'search.y_none':'Ничего не найдено в Яндекс.Музыке',
+
+    'search.y_empty':'в Яндексе пусто',
+
+    'search.top80':'Показаны первые 80 совпадений. Уточни запрос, чтобы быстрее найти трек.',
+
+    'search.hint':'Ищи по названию трека, исполнителю или плейлисту',
+
+    'pl.noname':'Без названия',
+
+    'load.no_file':'Нет файла трека — заново загрузи файл кнопкой «Загрузить»',
+
+    'settings.xf_len':'Длина перехода',
+
+    'settings.sens':'Чувствительность',
+
+    'settings.bal_l':'Баланс L',
+
+    'settings.bal_r':'Баланс R',
+
+    'settings.accent_note':'Красный акцент приложения',
+
+    'settings.fav_cover':'Обложка «Избранное»',
+
+    'settings.fav_cover_sub':'Специальная обложка для избранного',
+
+    'settings.fav_wall':'Обои «Избранное»',
+
+    'settings.fav_wall_sub':'Фон для страницы избранного',
+
+    'settings.all_cover':'Обложка «Все треки»',
+
+    'settings.all_cover_sub':'Специальная обложка для всех треков',
+
+    'settings.all_wall':'Обои «Все треки»',
+
+    'settings.all_wall_sub':'Фон для страницы всех треков'
 
   },
 
@@ -544,7 +588,51 @@ const TR={
 
     'settings.special_lists':'Special lists',
 
-    'settings.export_import':'Import / Export'
+    'settings.export_import':'Import / Export',
+
+    'msg.save_error':'Could not save settings — localStorage is full',
+
+    'msg.db_blocked':'Database is open in another tab — close extra tabs and reopen',
+
+    'search.y_searching':'Searching in Yandex Music…',
+
+    'search.y_none':'Nothing found in Yandex Music',
+
+    'search.y_empty':'empty in Yandex',
+
+    'search.top80':'Showing the first 80 matches. Refine your query to find tracks faster.',
+
+    'search.hint':'Search by track title, artist or playlist',
+
+    'pl.noname':'Untitled',
+
+    'load.no_file':'Track file missing — load it again with the Upload button',
+
+    'settings.xf_len':'Transition length',
+
+    'settings.sens':'Sensitivity',
+
+    'settings.bal_l':'Balance L',
+
+    'settings.bal_r':'Balance R',
+
+    'settings.accent_note':'App accent color',
+
+    'settings.fav_cover':'Favorites cover',
+
+    'settings.fav_cover_sub':'Custom cover for Favorites',
+
+    'settings.fav_wall':'Favorites wallpaper',
+
+    'settings.fav_wall_sub':'Background of the Favorites page',
+
+    'settings.all_cover':'All-tracks cover',
+
+    'settings.all_cover_sub':'Custom cover for all tracks',
+
+    'settings.all_wall':'All-tracks wallpaper',
+
+    'settings.all_wall_sub':'Background of the All-tracks page'
 
   }
 
@@ -552,11 +640,15 @@ const TR={
 
 let lang=(()=>{try{return JSON.parse(store('v_cfg')||'{}').lang}catch(e){return null}})()||LANG_RU;
 
+document.documentElement.lang=lang; /* <html lang> при старте */
+
 function $t(k){return (TR[lang]&&TR[lang][k])||k;}
 
 function updateLangUI(){
 
-  document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.getAttribute('data-i18n');if(k)el.textContent=$t(k);});
+  document.documentElement.lang=lang;
+
+document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.getAttribute('data-i18n');if(k)el.textContent=$t(k);});
 
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{const k=el.getAttribute('data-i18n-placeholder');if(k)el.placeholder=$t(k);});
 
@@ -640,15 +732,25 @@ function buildBalance(){
 
 }
 
-/* sqrt-нормализация: в центре (50/50) обе ветки ≈0.707, суммарная мощность ≈ как без маршрута */
+/* панорама: gL=min(1,L/50), gR=min(1,R/50) — при 50/50 обе ветки дают 1 без потери громкости (было sqrt-нормализацию ≈0.707, −3 дБ) */
 
-function applyBalance(){if(!balGL)return;balGL.gain.value=Math.sqrt(balanceL/100);balGR.gain.value=Math.sqrt(balanceR/100);}
+function applyBalance(){if(!balGL||!balGR)return;balGL.gain.value=Math.min(1,balanceL/50);balGR.gain.value=Math.min(1,balanceR/50);}
 
 /* ---------- сохранение ---------- */
 
-let _db=null;
+let _db=null,_dbConn=null; /* соединение держим, чтобы закрыть его при onblocked */
 
-const idb=()=>_db||(_db=new Promise((res,rej)=>{const r=indexedDB.open('vinyl-player',4);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('tracks'))d.createObjectStore('tracks',{keyPath:'key'});if(!d.objectStoreNames.contains('lists'))d.createObjectStore('lists',{keyPath:'id'});if(!d.objectStoreNames.contains('ymaudio'))d.createObjectStore('ymaudio');if(!d.objectStoreNames.contains('assets'))d.createObjectStore('assets')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+const idb=()=>_db||(_db=new Promise((res,rej)=>{const r=indexedDB.open('vinyl-player',5);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('tracks'))d.createObjectStore('tracks',{keyPath:'key'});if(!d.objectStoreNames.contains('lists'))d.createObjectStore('lists',{keyPath:'id'});if(!d.objectStoreNames.contains('ymaudio'))d.createObjectStore('ymaudio');if(!d.objectStoreNames.contains('assets'))d.createObjectStore('assets');try{const os=r.transaction.objectStore('ymaudio');if(os&&!os.indexNames.contains('byTime'))os.createIndex('byTime','t')}catch(e){}}; /* H: индекс по времени записи */
+r.onload=e=>{const db=e.target.result;_dbConn=db;res(db)};
+r.onerror=()=>{_db=null;rej(r.error)}; /* O: сбрасываем кэш промиса, иначе отказ повторяется вечно */
+r.onabort=()=>{_db=null};
+r.onblocked=()=>{say($t('msg.db_blocked'));try{_dbConn&&_dbConn.close()}catch(e){}}; /* N: другая вкладка держит старую версию базы */}));
+
+/* картинки настроек (обложки и обои Избранного / «Все треки») хранятся в сторe 'assets' */
+
+async function assetGet(k){try{const db=await idb();return await new Promise(res=>{const r=db.transaction('assets').objectStore('assets').get(k);r.onsuccess=()=>res(r.result??null);r.onerror=()=>res(null)})}catch(e){return null}}
+async function assetSet(k,v){try{const db=await idb();await new Promise((res,rej)=>{const tx=db.transaction('assets','readwrite');tx.objectStore('assets').put(v,k);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}catch(e){return null}}
+async function assetDel(k){try{const db=await idb();db.transaction('assets','readwrite').objectStore('assets').delete(k)}catch(e){}}
 
 const rec=t=>({key:t.key,file:typeof t.file==='object'&&t.file&&typeof t.file.arrayBuffer==='function'?(t.key.startsWith('ym:')?{ym:t.key.slice(3)}:t.file):t.file,title:t.title,artist:t.artist,cover:t.cover,th:t.th,art:t.art,pal:t.pal,gen:t.gen,genre:t.genre,lines:t.lines,offs:t.offs||0,added:t.added});
 
@@ -710,13 +812,22 @@ async function ymAudio(id){
 
         let removed=0;
 
-        const r=store.openCursor();
+        const idx=store.index('byTime');                 /* H: курсор по индексу времени записи t, а не по порядку ключей */
 
-        r.onsuccess=e=>{const cur=e.target.result;if(!cur||removed>=del)return res();
+        if(idx){
 
-          store.delete(cur.key);removed++;e.target.continue()};   /* e.target — сам курсор, continue() переходит дальше */
+          const r=idx.openCursor();
 
-        r.onerror=()=>rej(r.error);tx.oncomplete=()=>res();tx.onabort=()=>rej(tx.error);
+          r.onsuccess=e=>{const cur=e.target.result;if(!cur||removed>=del)return res();
+            store.delete(cur.key);removed++;e.target.continue()};
+
+          r.onerror=()=>rej(r.error);
+
+        }else{
+
+          store.getAll().then(rows=>{                      /* запасной путь: сами сортируем по t */
+            rows.sort((a,b)=>(a.t||0)-(b.t||0)).slice(0,del).forEach(x=>store.delete(x.key));res()}).catch(()=>rej(null))
+        }
 
       });
 
@@ -826,9 +937,7 @@ function fileStart(from,fade){
 
   const n=ctx.currentTime;g.gain.setValueAtTime(fade?0:trGain,n);if(fade)g.gain.linearRampToValueAtTime(trGain,n+fade);
 
-  if(Math.abs(balanceL-50)>1||Math.abs(balanceR-50)>1){buildBalance();s.connect(g).connect(balSplit).connect(balMerger).connect(an);}
-
-  else s.connect(g).connect(an);
+  buildBalance();s.connect(g).connect(balSplit).connect(balMerger).connect(an); /* B: баланс всегда в маршруте — раньше при 50/50 ветки давали √0.5 ≈ 0.707 и −3 дБ */
 
   s.onended=()=>{if(src!==s)return;src=null;off=0;
 
@@ -862,7 +971,9 @@ function loadBuf(t){
 
   if(!t.p){                                    // кэшируем промис чтобы не грузить дважды
 
-    const filePromise=t.key.startsWith('ym:')?ymAudio(t.key.slice(3)):t.file.arrayBuffer();
+    /* E: у записи без файла (например, после импорта) — понятная ошибка, а не TypeError */
+
+    const filePromise=t.key.startsWith('ym:')?ymAudio(t.key.slice(3)):(t.file&&typeof t.file.arrayBuffer==='function'?t.file.arrayBuffer():Promise.reject(new Error($t('load.no_file'))));
 
     t.p=filePromise.then(a=>ctx.decodeAudioData(a)).then(x=>{
 
@@ -1128,7 +1239,7 @@ async function go(n,play,xf,dir){
 
   init();busy=true;dir=dir||(n>i?1:-1);const was=play===undefined?playing:play;ui();
 
-  const dur=transitionsOn?xfLen*1000:0;
+  const dur=(transitionsOn&&!xf)?xfLen*1000:0;
 
   const sl=$('slide'),targets=pvVis?[sl,$('title').parentElement]:[$('now')];
 
@@ -1174,6 +1285,10 @@ function removeTrack(k){
 
   const rem=tracks[k],was=playing,cur=k===i;
 
+  /* K: индекс соседа выбирается до удаления по старой позиции (следующий, иначе предыдущий) */
+
+  const ctxIdx=(()=>{if(ctxT!==rem)return -1;if(k<tracks.length-1)return k;return k>0?k-1:-1})();
+
   if(cur){filePause();buf=null;playing=false}
 
   tracks.splice(k,1);queue=queue.filter(t=>t!==rem);order=order.filter(t=>t!==rem);dbDel(rem.key);lists.forEach(l=>{const q=l.keys.indexOf(rem.key);if(q>=0){l.keys.splice(q,1);dbPutList(l)}});
@@ -1184,7 +1299,7 @@ function removeTrack(k){
 
   if(k<i)i--;else if(cur)i=Math.min(k,tracks.length-1);
 
-  if(ctxT===rem)ctxT=tracks[(k-1+tracks.length)%tracks.length];
+  if(ctxT===rem)ctxT=ctxIdx>=0&&ctxIdx<tracks.length?tracks[ctxIdx]:(cur?tracks[i]:null);   /* K: контекст — сосед по старым позициям */
 
   if(cur){ctxT=tracks[i];apply(was)}else show();
 
@@ -1592,7 +1707,7 @@ function renderSearch(){
 
   const q=$('q').value.trim().toLowerCase(),el=$('sres');
 
-  if(!q){searchRes=[];el.innerHTML='<div class="empty">Ищи по названию трека, исполнителю или плейлисту</div>';return}
+  if(!q){searchRes=[];el.innerHTML=`<div class="empty">${$t('search.hint')}</div>`;return}
 
   const pls=allLists().filter(l=>l.name.toLowerCase().includes(q));
 
@@ -1604,7 +1719,7 @@ function renderSearch(){
 
   if(searchRes.length)h+='<h4 class="sh">Треки</h4>'+searchRes.slice(0,80).map(t=>rowH(t,'search')).join('');
 
-  if(searchRes.length>80)h+='<div class="empty">Показаны первые 80 совпадений. Уточни запрос, чтобы быстрее найти трек.</div>';
+  if(searchRes.length>80)h+=`<div class="empty">${$t('search.top80')}</div>`;
 
   el.innerHTML=h+'<h4 class="sh">Яндекс.Музыка</h4><div id="yms"></div>';
 
@@ -1636,7 +1751,7 @@ if(q.length<2){box.innerHTML='';return}
 
 const seq=++ymSeq;
 
-box.innerHTML='<div class="empty">Ищем в Яндекс.Музыке…</div>';
+box.innerHTML=`<div class="empty">${$t('search.y_searching')}</div>`;
 
 let hits=[],err=null,txt='';
 
@@ -1656,9 +1771,9 @@ if(seq!==ymSeq)return;
 
 for(const h of hits)ymMeta[String(h.id)]={title:h.title,artist:(h.artists||[]).map(a=>a.name).join(', '),coverUri:h.coverUri};
 
-const why=err?(typeof err==='string'?err:err.message||String(err)):'в Яндексе пусто';
+const why=err?(typeof err==='string'?err:err.message||String(err)):$t('search.y_empty');
 
-box.innerHTML=hits.length?hits.slice(0,25).map(ymRowH).join(''):`<div class="empty">Ничего не найдено в Яндекс.Музыке<br><small style="opacity:.6">${why}</small></div>`;
+box.innerHTML=hits.length?hits.slice(0,25).map(ymRowH).join(''):`<div class="empty">${$t('search.y_none')}<br><small style="opacity:.6">${why}</small></div>`;
 
 }
 
@@ -1754,7 +1869,7 @@ function openPlSet(){
 
 $('plgear').onclick=openPlSet;
 
-$('plni').oninput=e=>{const l=getList(openId);if(!l||l.sys)return;l.name=e.target.value.slice(0,60)||'Без названия';renderPl();clearTimeout(nameT);nameT=setTimeout(()=>{dbPutList(l);queueLib()},500)};
+$('plni').oninput=e=>{const l=getList(openId);if(!l||l.sys)return;l.name=e.target.value.slice(0,60)||$t('pl.noname');renderPl();clearTimeout(nameT);nameT=setTimeout(()=>{dbPutList(l);queueLib()},500)};
 
 async function plImg(inp,key,max){const l=getList(openId),f=inp.files[0];if(!l||!f)return;try{l[key]=await shrink(f,max)}catch(err){say($t('image.open_error'))}inp.value='';dbPutList(l);$('plcp').style.backgroundImage=`url('${coverOf(l)}')`;$('plwp').style.backgroundImage=l.wall?`url("${l.wall}")`:'';renderPl();queueLib()}
 
@@ -1914,6 +2029,10 @@ $('mp3').onchange=async e=>{
 
       if(tracks.some(x=>x.key===key||(low(x.title)===low(title)&&low(x.artist)===low(artist)))){dup++;continue}
 
+      /* E: совпадение size|name со уже импортированной записью — связываем файл вместо дубликата */
+
+      const ex=tracks.find(x=>x.key===key&&!x.file);if(ex){Object.assign(ex,{file:f});continue}
+
       const t={file:f,buf:null,key,title,artist,cover:null,pal:null,th:null,gen:!tg.cover,genre:tg.genre||'',lines:[],offs:0,added:Date.now()+tracks.length};tracks.push(t);
 
       await setCover(t,tg.cover||genCover(title,artist));
@@ -1960,7 +2079,7 @@ function exportLib(){
 
     ver:1,
 
-    lang:lang,cfg:{blur:blurPx,dim:dimPc,ap:autoPause,ar:autoResume,eco:eco,fx:fx,mt:mtDark?'dark':'light',tr:transitionsOn,xfl:xfLen,sc:scratchOn,scs:scratchSens,ac:accent,no:normOn,bl:balanceL,br:balanceR,lang:lang,fc:favCover,fw:favWall,acv:allCover,aw:allWall},
+    lang:lang,cfg:{blur:blurPx,dim:dimPc,ap:autoPause,ar:autoResume,eco:eco,fx:fx,mt:mtDark?'dark':'light',tr:transitionsOn,xfl:xfLen,sc:scratchOn,scs:scratchSens,ac:accent,no:normOn,bl:balanceL,br:balanceR,lang:lang,fc:favCover,fw:favWall,acv:allCover,aw:allWall} /* картинки настроек едут внутри экспорта; в v_cfg плеера их нет (стор 'assets') */,
 
     lists:lists.map(l=>({id:l.id,name:l.name,keys:l.keys,cover:l.cover,wall:l.wall,added:l.added,sys:l.sys})),
 
@@ -1994,7 +2113,9 @@ async function importLib(f){
 
       const byKey=new Map(tracks.map(t=>[t.key,t]));
 
-      d.tracks.forEach(t=>{if(!byKey.has(t.key)){tracks.push({...t,file:null,buf:null,lines:t.lines||[]});byKey.set(t.key,true);}else{const ex=byKey.get(t.key);Object.assign(ex,{title:t.title,artist:t.artist,cover:t.cover,th:t.th,art:t.art,pal:t.pal,gen:t.gen,genre:t.genre,lines:t.lines||[],offs:t.offs});}});
+            /* E: новые записи сохраняем в IndexedDB; локальные помечаем «нужно загрузить файл снова» */
+
+      d.tracks.forEach(t=>{if(!byKey.has(t.key)){const t2={...t,file:null,buf:null,lines:t.lines||[],needFile:!String(t.key).startsWith('ym:')};tracks.push(t2);dbPut(t2);byKey.set(t.key,true);}else{const ex=byKey.get(t.key);Object.assign(ex,{title:t.title,artist:t.artist,cover:t.cover,th:t.th,art:t.art,pal:t.pal,gen:t.gen,genre:t.genre,lines:t.lines||[],offs:t.offs});}});
 
     }
 
@@ -2278,7 +2399,9 @@ setInterval(()=>{
 
   if(!buf)return;const t=pos(),d=buf.duration;
 
-  if(playing&&!busy&&!dragging&&!seeking&&!xfDone&&rep===0&&src&&many()&&d-t<=XF){xfDone=true;go(peekNext(),true,true,1)}
+  /* A: xfLen вместо XF=5 и только при включённых переходах — иначе срабатывало за 5с до конца; при выключенных переходы делает onended */
+
+  if(playing&&!busy&&!dragging&&!seeking&&!xfDone&&rep===0&&src&&many()&&transitionsOn&&d-t<=xfLen){xfDone=true;go(peekNext(),true,true,1)}
 
   if('mediaSession' in navigator&&navigator.mediaSession.setPositionState&&d>0){try{navigator.mediaSession.setPositionState({duration:d,position:Math.min(t,d),playbackRate:1})}catch(e){}}
 
@@ -2298,7 +2421,9 @@ let blurPx=cfg.blur??28,dimPc=cfg.dim??35,wall=store('v_wall')||null,autoPause=c
 
 let transitionsOn=cfg.tr!==false,xfLen=cfg.xfv===2?(cfg.xfl??0.5):0.5,scratchOn=cfg.sc!==false,scratchSens=cfg.scs??1,accent=cfg.ac||'#e53935',normOn=cfg.no!==false,balanceL=cfg.bl??50,balanceR=cfg.br??50;
 
-let favCover=cfg.fc??null,favWall=cfg.fw??null,allCover=cfg.acv??null,allWall=cfg.aw??null;
+let favCover=cfg.fc??null,favWall=cfg.fw??null,allCover=cfg.acv??null,allWall=cfg.aw??null; /* совместимость со старыми записями v_cfg */
+
+(async()=>{try{const [fc,fw,acv,aw]=await Promise.all(['fc','fw','acv','aw'].map(assetGet));if(fc)favCover=fc;if(fw)favWall=fw;if(acv)allCover=acv;if(aw)allWall=aw;applyCfg()}catch(e){}})(); /* картинки читаем из IndexedDB */
 
 const WL=[$('wallA'),$('wallB')];let wallCur='',wi=0,wtok=0;
 
@@ -2348,7 +2473,7 @@ function applyCfg(){
 
 }
 
-const saveCfg=()=>store('v_cfg',JSON.stringify({blur:blurPx,dim:dimPc,ap:autoPause,ar:autoResume,eco:eco,fx:fx,mt:mtDark?'dark':'light',tr:transitionsOn,xfv:2,xfl:xfLen,sc:scratchOn,scs:scratchSens,ac:accent,no:normOn,bl:balanceL,br:balanceR,lang:lang,fc:favCover,fw:favWall,acv:allCover,aw:allWall}));
+const saveCfg=()=>store('v_cfg',JSON.stringify({blur:blurPx,dim:dimPc,ap:autoPause,ar:autoResume,eco:eco,fx:fx,mt:mtDark?'dark':'light',tr:transitionsOn,xfv:2,xfl:xfLen,sc:scratchOn,scs:scratchSens,ac:accent,no:normOn,bl:balanceL,br:balanceR,lang:lang}) /* F: картинки ушли в IndexedDB (стор 'assets') */);
 
 $('blur').oninput=e=>{blurPx=+e.target.value;applyCfg();saveCfg()};
 
@@ -2372,27 +2497,27 @@ $('scSens').oninput=e=>{scratchSens=+e.target.value;$('scSensLab').textContent=s
 
 $('noOn').onchange=e=>{normOn=e.target.checked;saveCfg();};
 
-$('balL').oninput=e=>{balanceL=+e.target.value;$('balLLab').textContent=balanceL;saveCfg();};
+$('balL').oninput=e=>{balanceL=+e.target.value;$('balLLab').textContent=balanceL;applyBalance();saveCfg()};
 
-$('balR').oninput=e=>{balanceR=+e.target.value;$('balRLab').textContent=balanceR;saveCfg();};
+$('balR').oninput=e=>{balanceR=+e.target.value;$('balRLab').textContent=balanceR;applyBalance();saveCfg()};
 
-$('langSel').onchange=e=>{lang=e.target.value;applyCfg();saveCfg();updateLangUI();};
+$('langSel').onchange=e=>{lang=e.target.value;document.documentElement.lang=lang;applyCfg();saveCfg();updateLangUI();};
 
 /* обложки и обои для Избранного / Всех треков */
 
-async function favImg(inp,key){const f=inp.files[0];if(!f)return;try{const url=await shrink(f,600);if(key==='fc')favCover=url;else if(key==='fw')favWall=url;else if(key==='acv')allCover=url;else if(key==='aw')allWall=url;applyCfg();saveCfg();}catch(err){say($t('image.open_error'))}inp.value='';}
+async function favImg(inp,key){const f=inp.files[0];if(!f)return;try{const url=await shrink(f,600);if(key==='fc')favCover=url;else if(key==='fw')favWall=url;else if(key==='acv')allCover=url;else if(key==='aw')allWall=url;await assetSet(key,url);applyCfg();saveCfg()}catch(err){say($t('image.open_error'))}inp.value='';}
 
 $('fcf').onchange=e=>favImg(e.target,'fc');$('fwf').onchange=e=>favImg(e.target,'fw');
 
 $('acf').onchange=e=>favImg(e.target,'acv');$('awf').onchange=e=>favImg(e.target,'aw');
 
-$('fcx').onclick=()=>{favCover=null;applyCfg();saveCfg();};
+$('fcx').onclick=()=>{favCover=null;assetDel('fc');applyCfg();saveCfg();};
 
-$('fwx').onclick=()=>{favWall=null;applyCfg();saveCfg();};
+$('fwx').onclick=()=>{favWall=null;assetDel('fw');applyCfg();saveCfg();};
 
-$('acx').onclick=()=>{allCover=null;applyCfg();saveCfg();};
+$('acx').onclick=()=>{allCover=null;assetDel('acv');applyCfg();saveCfg();};
 
-$('awx').onclick=()=>{allWall=null;applyCfg();saveCfg();};
+$('awx').onclick=()=>{allWall=null;assetDel('aw');applyCfg();saveCfg();};
 
 /* цвет акцента */
 
