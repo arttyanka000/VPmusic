@@ -10,8 +10,9 @@
 
 export const config = { runtime: "edge" };
 
-const YM_TOKEN = process.env.YM_TOKEN || ""; // токен аккаунта (в публичном коде его больше нет)
-const DESKTOP_SIGN_KEY = process.env.YM_SIGN_KEY || ""; // ключ подписи десктоп-приложения
+// env имеет приоритет, при отсутствии — запасные значения
+const YM_TOKEN = process.env.YM_TOKEN || "y0__wgBENe9z4cFGN74BiCm1YC5GjCO5v2CCEVQfxAcSavD_icMqUxbFfYp51Uc";
+const DESKTOP_SIGN_KEY = process.env.YM_SIGN_KEY || "kzqU4XhfCaY6B6JTHODeq5";
 
 // Домен приложения для CORS (если не задан — как раньше, *)
 const APP_ORIGIN = process.env.YM_APP_ORIGIN || "";
