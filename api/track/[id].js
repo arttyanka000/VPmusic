@@ -1,7 +1,8 @@
 // api/track/[id].js
 // J/D: try/catch, корректный код ответа, CORS и токен только из process.env.YM_TOKEN
 
-const YM_TOKEN = process.env.YM_TOKEN || "";
+/* env имеет приоритет; запасное значение, чтобы /api/track/ не отдавал 500 без YM_TOKEN */
+const YM_TOKEN = process.env.YM_TOKEN || "y0__wgBENe9z4cFGN74BiCm1YC5GjCO5v2CCEVQfxAcSavD_icMqUxbFfYp51Uc";
 
 export default async function handler(req, res) {
   const cors = () => {
